@@ -15,7 +15,9 @@ token() { local h; h="$(printf '{"alg":"HS256","typ":"JWT"}' | b64).$(printf '{"
 printf "window.BBM_CONFIG = { url: location.origin, key: '%s' };\n" "$(token anon)" > local/config.local.js
 chmod 644 local/config.local.js
 
-docker compose up -d
+# Without internet the last built page is used.
+docker compose build -q web || { docker image inspect "${BBM_NAME:-bbm}-web" >/dev/null 2>&1 && echo "Could not build the newest page (internet?). Starting the last one."; }
+docker compose up -d --no-build
 ready=; for _ in $(seq 60); do curl -fs "$URL/auth/v1/health" >/dev/null 2>&1 && { ready=1; break; }; sleep 1; done
 [ -n "$ready" ] || { echo "Login service did not start. See: docker compose logs auth"; exit 1; }
 sql() { docker compose exec -T db psql -U postgres -q -v ON_ERROR_STOP=1 "$@"; }

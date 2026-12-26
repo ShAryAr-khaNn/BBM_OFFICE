@@ -2,19 +2,29 @@
 
 Best Building Materials register.
 
-Plain HTML/JS page (`public/`) + Supabase (login aur database). Koi build step nahi.
+React 18 + Vite app. Data aur login Supabase par (online), ya Docker mein (apne PC par). App ka code dono mein ek hi hai.
 
 | File | Kaam |
 |---|---|
-| `public/index.html` | Saari screens aur hisaab |
-| `public/sync.js` | Login, save, refresh, internet band ho to entry rokna |
-| `public/config.js` | Sirf online ke liye: Supabase ka URL aur public key |
-| `setup.bat`, `local/setup.ps1` | Client ke Windows PC par ek click setup |
-| `docker-compose.yml`, `start.sh`, `local/` | Docker setup, aur Linux par chalane ka script |
-| `public/fonts/`, `public/jspdf.js` | Fonts aur PDF library, internet ke baghair bhi chalti hain |
-| `public/supabase.js` | Supabase library 2.45.4 |
+| `src/screens/` | 10 screens aur Urdu bill |
+| `src/lib/state.js` | Data aur sara hisaab |
+| `src/lib/actions.js` | Har tabdeeli (order, trip, payment...) |
+| `src/lib/sync.js` | Login, save, refresh, internet band ho to entry rokna |
+| `src/lib/bill.js` | Urdu bill ki tasveer |
 | `supabase/schema.sql` | Tables aur Owner/Manager ke rules |
-| `vercel.json` | Vercel settings |
+| `vercel.json`, `.env.example` | Vercel ki settings |
+| `setup.bat`, `local/setup.ps1` | Client ke Windows PC par ek click setup |
+| `docker-compose.yml`, `Dockerfile`, `start.sh`, `local/` | Docker setup |
+
+## Code par kaam karna
+Node 18 ya naya chahiye (`nvm use`). Pehle `./start.sh` (database), phir:
+```bash
+npm install
+```
+```bash
+npm run dev
+```
+http://localhost:5173 kholein. Local database hi istemal hota hai.
 
 ## Client ke Windows PC par lagana
 1. Repo clone karein (ya GitHub se **Code > Download ZIP** karke kholein). Folder aisi jagah rakhein jahan se hatana na pare, jaise `C:\BBM`.
@@ -45,9 +55,11 @@ Port badalna ho to `.env` mein `WEB_PORT=...` ya `DB_PORT=...` likhein.
 Page sirf isi PC par khulta hai, WiFi ke doosre phones par nahi.
 
 ---
-# Baad mein online karna ho to
+# Online: Vercel + Supabase
 
-## 1. Supabase
+Vercel par sirf page chalta hai, database nahi. Is liye database online (Supabase) hona zaroori hai; PC wala Docker database Vercel se nahi khulta.
+
+## 1. Supabase (database aur login)
 1. supabase.com par free project banayein (region: Mumbai ya Singapore).
 2. **SQL Editor** mein `supabase/schema.sql` poori paste karke **Run**.
 3. **Authentication > Users > Add user**: owner aur manager ka email/password, **Auto Confirm User** on.
@@ -57,14 +69,15 @@ Page sirf isi PC par khulta hai, WiFi ke doosre phones par nahi.
    select bbm_set_member('owner@example.com', 'owner');
    select bbm_set_member('manager@example.com', 'manager');
    ```
-6. **Project Settings > API** se Project URL aur **anon / publishable** key `public/config.js` mein likhein.
-   `service_role` / secret key kabhi yahan na dalein.
 
-## 2. Vercel
-```bash
-npx vercel --prod
-```
-Is folder mein chalayein. Ya GitHub par daal kar Vercel mein import karein: Framework **Other**, build command khali.
+## 2. Vercel (page)
+1. vercel.com > **Add New > Project** > GitHub se `BBM_office` import karein. Framework khud **Vite** aa jayega.
+2. **Environment Variables** mein ye do dalein (Supabase > Project Settings > API se):
+   - `VITE_SUPABASE_URL` = Project URL
+   - `VITE_SUPABASE_KEY` = **anon / publishable** key. `service_role` / secret key kabhi nahi.
+3. **Deploy**. Variables baad mein badlein to **Redeploy** karna parta hai.
+
+PC ka data online le jana ho: local app mein **Download backup**, phir online app mein Owner se **Import backup**.
 
 ## Yaad rakhein
 - Supabase free project kuch din istemal na ho to ruk jata hai (dashboard se dobara chalta hai), aur free plan mein backup nahi hota. Page ke **Download backup** button se file lete rahein.

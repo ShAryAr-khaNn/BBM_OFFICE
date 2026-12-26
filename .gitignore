@@ -1,6 +1,9 @@
+node_modules
+dist
 .vercel
 *.log
 BBM backup*.json
 .env
+.env.local
 local/logins
 local/config.local.js

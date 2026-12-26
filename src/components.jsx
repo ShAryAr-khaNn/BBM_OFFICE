@@ -1,0 +1,52 @@
+import { useEffect, useRef, useState } from 'react';
+import { T, isFri, nice, shift } from './lib/state.js';
+
+// Like useState, but the value is still there when you come back to the tab.
+const kept = new Map();
+export function useKept(key, first) {
+  const [v, set] = useState(() => kept.has(key) ? kept.get(key) : first);
+  return [v, x => { kept.set(key, x); set(x); }];
+}
+export const useForm = first => { const [f, set] = useState(first); return [f, o => set(p => ({ ...p, ...o })), set]; };
+export const toTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+
+export const Field = ({ label, className, children }) => <label className={className}>{label}{children}</label>;
+export const Text = ({ label, v, set, wide, ...p }) => <Field label={label} className={wide ? 'wide' : undefined}><input autoComplete="off" value={v} onChange={e => set(e.target.value)} {...p} /></Field>;
+export const Num = p => <Text type="number" min="0" {...p} />;
+export const DateIn = p => <Text type="date" max={T} {...p} />;
+// `list` holds names, or [value, text] pairs. A chosen value that has left the list is still shown.
+export function Pick({ label, v, set, list, ...p }) {
+  const all = list.map(x => Array.isArray(x) ? x : [x, x]); if (v && !all.some(([k]) => k === v)) all.push([v, v]);
+  return <Field label={label}><select value={v} onChange={e => set(e.target.value)} {...p}>{all.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></Field>;
+}
+export const Check = ({ on, set, children }) => <label className="chkrow"><input type="checkbox" checked={on} onChange={e => set(e.target.checked)} /> {children}</label>;
+
+// A number inside a table: saved when you leave it or press Enter.
+export function Cell({ value, onSave, ...p }) {
+  const [v, set] = useState(value ?? ''), busy = useRef(false);
+  useEffect(() => { if (!busy.current) set(value ?? ''); }, [value]);
+  return <input type="number" min="0" value={v} {...p} onFocus={() => { busy.current = true; }} onChange={e => set(e.target.value)}
+    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={() => { busy.current = false; if (String(v) !== String(value ?? '')) onSave(v); }} />;
+}
+// Asks for a second tap before doing something serious.
+export function Sure({ ask, onSure, children, ...p }) {
+  const [on, set] = useState(false);
+  useEffect(() => { if (!on) return; const t = setTimeout(() => set(false), 5000); return () => clearTimeout(t); }, [on]);
+  return <button type="button" className="btn ghost" {...p} onClick={() => { if (on) { set(false); onSure(); } else set(true); }}>{on ? ask : children}</button>;
+}
+export const Btn = ({ ghost, className = '', ...p }) => <button type="button" className={`btn ${ghost ? 'ghost ' : ''}${className}`} {...p} />;
+export const X = ({ label, ...p }) => <Btn ghost className="sm" aria-label={label} {...p}>✕</Btn>;
+
+export function DayBar({ title, day, set }) {
+  const go = d => set(d > T ? T : d);
+  return <div className="daybar">
+    <Btn ghost aria-label="Previous day" onClick={() => go(shift(day, -1))}>◀</Btn>
+    <h2>{title}</h2>
+    <input type="date" value={day} max={T} aria-label="Choose day" onChange={e => { if (e.target.value) go(e.target.value); }} />
+    {day !== T && <Btn ghost onClick={() => go(T)}>Today</Btn>}
+    <Btn ghost aria-label="Next day" disabled={day >= T} onClick={() => go(shift(day, 1))}>▶</Btn>
+  </div>;
+}
+export const Tile = ({ v, t, c = '', box }) => <div className={box}><b className={'num ' + c}>{v}</b><span>{t}</span></div>;
+export const DayName = ({ d }) => <><b>{nice(d)}</b>{d === T && <span className="tag">TODAY</span>}{isFri(d) && <span className="tag" style={{ color: 'var(--mute)' }}>OFF</span>}</>;
+export const Table = ({ head, className, children }) => <div className="scroll"><table className={className}>{head && <thead><tr>{head.map((h, i) => { const r = h.startsWith('>'); return <th key={i} className={r ? 'r' : undefined}>{r ? h.slice(1) : h}</th>; })}</tr></thead>}<tbody>{children}</tbody></table></div>;

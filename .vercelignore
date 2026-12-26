@@ -1,5 +1,8 @@
+node_modules
+dist
 .env
 local
 docker-compose.yml
+Dockerfile
 start.sh
 setup.bat

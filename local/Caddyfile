@@ -13,7 +13,8 @@
 	}
 	handle {
 		root * /site
-		header Cache-Control no-cache
+		@page not path /assets/*
+		header @page Cache-Control no-cache
 		file_server
 	}
 }

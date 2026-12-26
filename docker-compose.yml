@@ -36,10 +36,11 @@ services:
       PGRST_DB_ANON_ROLE: anon
       PGRST_JWT_SECRET: ${JWT_SECRET}
   web:
-    image: caddy:2-alpine
+    build: .
+    image: ${BBM_NAME:-bbm}-web
     restart: unless-stopped
     depends_on: [auth, rest]
     ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
-    volumes: ["./local:/etc/caddy:ro", "./public:/site:ro"]
+    volumes: ["./local:/etc/caddy:ro"]
 volumes:
   data:

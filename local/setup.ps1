@@ -75,7 +75,12 @@ $api = "http://127.0.0.1:$port"
 Write-Text (Join-Path $PSScriptRoot 'config.local.js') ("window.BBM_CONFIG = { url: location.origin, key: '" + (Get-Token 'anon' $cfg.JWT_SECRET) + "' };`n")
 
 Say '3/4  BBM chalu ho raha hai (pehli dafa internet se download hota hai, kuch minute lagenge)'
-& docker compose up -d
+& docker compose build web
+if ($LASTEXITCODE -ne 0) {
+  if (-not (Test-Docker image, inspect, "$name-web")) { Stop-Here 'BBM ka page nahi ban saka. Internet check karein aur setup.bat dobara chalayein.' }
+  Write-Host 'Naya page nahi ban saka (internet?). Pichla wala chala raha hun.'
+}
+& docker compose up -d --no-build
 if ($LASTEXITCODE -ne 0) { Stop-Here 'BBM chalu nahi hua. Internet check karein aur upar wala message dekhein.' }
 $end = (Get-Date).AddMinutes(2); $up = $false
 while (-not $up) {
