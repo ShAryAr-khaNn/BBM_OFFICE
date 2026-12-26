@@ -1,0 +1,6 @@
+# Test logins for this PC only. start.sh copies this to local/logins and creates them.
+# Changing a password here later does not change an existing login.
+OWNER_EMAIL=owner@bbm.test
+OWNER_PASSWORD=owner-test-123
+MANAGER_EMAIL=manager@bbm.test
+MANAGER_PASSWORD=manager-test-123

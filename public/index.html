@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BBM</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="An office register for a building-materials yard: daily order book, customer khata (credit) ledgers, cash book, cement stock, weekly driver trips, salary and a labour list where workers are added, edited or marked as left. Orders can be turned into printable Urdu bills and khata statements as a picture or PDF. Works like a digital roznamcha and ledger book.">
+<link href="fonts/fonts.css" rel="stylesheet">
+<style>
+/* VOICE work: an office tool for a busy building-materials yard
+   IDEA the yard's daily register (roznamcha) turned into live order cards
+   PICTURE today's order cards, each with a delivery progress bar of trolley trips
+   COLOUR sand ground, dark ink, safety-orange accent, green for paid, red for udhar
+   TYPE Archivo 800 + Inter
+   LAYOUT sticky tab bar; summary strip; one column of cards on phone, two on laptop */
+:root{color-scheme:light dark;--bg:light-dark(#f4ede0,#16130e);--card:light-dark(#ffffff,#221d16);--ink:light-dark(#1d1a14,#efe7d8);--mute:light-dark(#6b6355,#a89e8c);--line:light-dark(#e2d8c5,#3a3328);--sand:light-dark(#e2bf73,#5a4521);--acc:light-dark(#d9480f,#ff7a3d);--ok:light-dark(#2b7a4b,#5fc28a);--bad:light-dark(#b3261e,#ff7b72);--soft:light-dark(#faf6ee,#1c1812)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;line-height:1.05;margin:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 max(16px,4vw)}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--sand);padding:22px 0 18px}
+.top h1{font-size:clamp(28px,5vw,44px);font-weight:800}
+.top p{margin:6px 0 0;color:light-dark(#3d3322,#e8dcc2)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px;margin-top:16px}
+.kpi{background:var(--card);border-radius:12px;padding:12px 14px}
+.kpi b{display:block;font:800 clamp(22px,4vw,28px)/1.1 Archivo,sans-serif}
+.kpi span{font-size:13px;color:var(--mute)}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs .wrap{display:flex;gap:4px;overflow-x:auto;padding-block:8px}
+.tabs button{flex:none;border:0;background:none;padding:10px 14px;border-radius:999px;min-height:44px;font-weight:600;color:var(--mute);cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.note{font-size:13px;color:var(--mute);margin:14px 0 0}
+</style>
+<header class="top">
+  <div class="wrap">
+    <h1>Best Building Materials</h1>
+    <p id="today"></p>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</header>
+<nav class="tabs" aria-label="Sections"><div class="wrap" id="tabs"></div></nav>
+
+<style>
+main{padding:18px 0 48px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.panel h2{font-size:22px;margin-bottom:12px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+label{display:grid;gap:4px;font-size:13px;color:var(--mute);font-weight:500}
+input,select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;min-height:44px}
+.seg button{flex:1;border:0;background:var(--soft);cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn{min-height:44px;border:0;border-radius:10px;padding:0 16px;background:var(--acc);color:#fff;font-weight:700;cursor:pointer}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.btn:active{transform:translateY(1px)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:20px 0 10px}
+.row h2{font-size:22px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card .hd{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.card h3{font-size:20px}
+.pill{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.pill.k{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.pill.c{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.what{margin:4px 0 10px;color:var(--mute)}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;display:flex;gap:2px}
+.bar i{flex:1;background:var(--acc);transition:flex .3s}
+.bar.cont i{flex:none}
+.prog{display:flex;justify-content:space-between;font-size:14px;margin-top:6px;gap:8px}
+.trips{list-style:none;margin:10px 0 0;padding:0;border-top:1px dashed var(--line)}
+.trips li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.trips li span:last-child{color:var(--mute)}
+.dform{margin-top:10px;padding:12px;background:var(--soft);border-radius:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;align-items:end}
+.foot{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.empty{padding:24px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:14px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.r,th.r{text-align:right}
+.scroll{overflow-x:auto}
+.bad{color:var(--bad);font-weight:700}.ok{color:var(--ok);font-weight:700}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.tot td{font-weight:700;border-bottom:0}
+td input{min-height:40px;max-width:130px}
+.hidden{display:none}
+.daybar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.daybar h2{flex:1 1 12em;font-size:clamp(20px,4vw,26px);margin:0}
+.daybar .btn{padding:0 14px}
+.daybar input{width:auto;flex:none}
+.daysum{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:8px;margin-top:12px}
+.daysum div{background:var(--soft);border-radius:10px;padding:8px 12px}
+.daysum b{display:block;font:800 20px/1.2 Archivo,sans-serif}
+.daysum span{font-size:13px;color:var(--mute)}
+tr.go{cursor:pointer}tr.go:hover td{background:var(--soft)}
+tr.cur td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.tag{font-size:12px;font-weight:700;color:var(--acc);margin-left:6px}
+.grid th,.grid td{text-align:center;padding:8px 4px}.grid th:first-child,.grid td:first-child{text-align:left}
+.grid td.z{color:var(--mute)}
+.grid th[data-d]{cursor:pointer}.grid th.sel{background:color-mix(in srgb,var(--acc) 15%,transparent);border-radius:8px 8px 0 0}
+.grid th.today{color:var(--acc)}
+.dlog{margin-top:14px}.dlog h3{font-size:17px;display:flex;justify-content:space-between;gap:8px}.dlog h3 span{font:500 14px Inter,sans-serif;color:var(--mute)}
+.paidbox{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px;padding:12px;border-radius:10px;background:var(--soft)}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 4px}}
+</style>
+<div id="login" role="dialog" aria-modal="true" aria-label="Log in"><div class="panel">
+  <h1>Best Building Materials</h1>
+  <p class="note" id="lg-msg" role="status">Loading…</p>
+  <form id="lg-form" class="hidden">
+    <label>Email<input id="lg-email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="lg-pass" type="password" autocomplete="current-password" required></label>
+    <button class="btn" id="lg-go" type="submit">Log in</button>
+  </form>
+</div></div>
+<style>
+#login{position:fixed;inset:0;z-index:100;background:var(--sand);display:grid;place-items:center;padding:16px}
+#login.hidden{display:none}
+#login .panel{width:min(100%,400px);padding:24px}
+#login h1{font-size:28px;font-weight:800}
+#login form{display:grid;gap:14px;margin-top:16px}
+#login form.hidden{display:none}
+</style>
+<main class="wrap">
+  <p class="note">Everything you enter is saved by itself and kept online, so it is there on any phone or computer where you log in. <b id="syncmsg">Loading…</b> <span id="rolebadge" style="display:inline-block;margin-left:6px;padding:2px 10px;border-radius:999px;border:1px solid currentColor;font-weight:600;font-size:13px">Checking login…</span></p>
+<p class="foot"><button class="btn ghost" data-act="logout">Log out</button><button class="btn ghost" data-act="backup">Download backup</button><button class="btn ghost" data-act="import">Import backup</button><button class="btn ghost" data-act="reset">Clear all data</button><input type="file" id="imp-f" accept=".json,application/json" class="hidden" aria-label="Backup file"></p>
+<div id="roletoast" role="status" style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:90vw;background:#222;color:#fff;padding:12px 16px;border-radius:10px;font-size:15px;z-index:9999;display:none"></div>
+  <section id="v-orders"></section>
+  <section id="v-khata" class="hidden"></section>
+  <section id="v-cash" class="hidden"></section>
+  <section id="v-stock" class="hidden"></section>
+  <section id="v-supp" class="hidden"></section>
+  <section id="v-trips" class="hidden"></section>
+  <section id="v-salary" class="hidden"></section>
+  <section id="v-labour" class="hidden"></section>
+  <section id="v-vehicles" class="hidden"></section>
+  <section id="v-rates" class="hidden"></section>
+</main>
+<style>
+#billov{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;padding:10px max(12px,3vw) 40px}
+.bbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;position:sticky;top:-10px;background:var(--bg);padding:8px 0;z-index:1}
+.bbar .seg{flex:1 1 200px}
+#billbox canvas{display:block;width:100%;max-width:620px;margin:10px auto;background:#fff;box-shadow:0 2px 16px rgba(0,0,0,.25);border-radius:4px}
+#billbox.narrow canvas{max-width:340px}
+.ssbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.ssbar .chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px;font-weight:600;min-height:44px}
+.ssbar .chk input{width:22px;min-height:22px;flex:none}
+.ssbar label.btn{display:inline-flex;align-items:center;font-size:16px;font-weight:700;color:var(--ink);position:relative;overflow:hidden}
+.ssbar .seg{flex:none}
+.ssbar .seg>*{padding:0 12px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;border:0;background:var(--soft);cursor:pointer;color:var(--ink);position:relative;overflow:hidden}
+.ssbar .seg>[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ssbar input[type=file]{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+#signpad{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px}
+#signpad.hidden{display:none}
+#signpad .box{background:var(--card);border-radius:14px;padding:14px;width:min(100%,640px)}
+#sp-c{width:100%;aspect-ratio:5/2;background:#fff;border:1px dashed #999;border-radius:8px;touch-action:none;display:block}
+</style>
+<div id="billov" class="hidden" role="dialog" aria-modal="true" aria-label="Bill">
+ <div class="bbar">
+  <button class="btn ghost" data-act="billx">✕ Close</button>
+  <div class="seg"><button type="button" data-act="billsz" data-n="0" aria-pressed="true">Full page</button><button type="button" data-act="billsz" data-n="1" aria-pressed="false">Receipt slip</button></div>
+  <div class="seg"><button type="button" data-act="btype" data-n="0" aria-pressed="true">Simple bill</button><button type="button" data-act="btype" data-n="1" aria-pressed="false">Paid bill</button></div>
+  <button class="btn" data-act="billdl" data-f="png">Download picture</button>
+  <button class="btn" data-act="billdl" data-f="pdf">Download PDF</button>
+ </div>
+ <p class="note" id="billmsg">Download it, then send it on WhatsApp or print it. Receipt slip is sized for a small 80 mm receipt printer.</p>
+ <div class="ssbar" id="ssbar"></div>
+ <div id="billbox"></div>
+ <div id="signpad" class="hidden" role="dialog" aria-label="Draw signature"><div class="box"><h2 style="font-size:20px;margin-bottom:8px">Sign here with your finger</h2><canvas id="sp-c" width="1000" height="400"></canvas><div class="foot"><button class="btn" data-act="sssave">Save sign</button><button class="btn ghost" data-act="ssclr">Clear</button><button class="btn ghost" data-act="sscancel">Cancel</button></div></div></div>
+</div>
+
+<script src="supabase.js"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
+<script>
+{
+const pad=n=>String(n).padStart(2,'0');
+const iso=x=>`${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`;
+const dd=n=>{const x=new Date();x.setDate(x.getDate()+n);return iso(x)};
+const T=dd(0);
+const nice=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rs=n=>'Rs '+Math.round(n||0).toLocaleString('en-PK');
+
+const MATS=['Bareek rait','Moti rait','Crush','Mitti','Malba','Pain','Bestway cement','Cherat cement','Block 4x9x12','Block 5x9x12','Block 6x8x12'];
+const LOADS=['Half Trolley','Full Trolley','Half Loader','Full Loader','Half n Half Trolley','Half n Half Loader','Bag','Piece'];
+let OWNV=[],TROL=[];
+const VTYPES={Trolley:'Tractor trolley',Loader:'Loader',Dumper:'Dumper',Other:'Other'};
+const vehDefault=()=>[{n:'Ghazi',type:'Trolley',max:'',off:''},{n:'Fiat Green',type:'Trolley',max:'',off:''},{n:'Fiat Orange',type:'Trolley',max:'',off:''},{n:'Loader',type:'Loader',max:'',off:''},{n:'Gatto',type:'Trolley',max:150,off:''}].map(v=>({...v,std:1}));
+const vehOf=n=>(S.vehicles||[]).find(v=>v.n===n);
+const vehPick=ldr=>{const a=S.vehicles.filter(v=>!v.off),v=a.find(v=>v.type===(ldr?'Loader':'Trolley'))||a[0];return v?v.n:Object.keys(VEH)[0]};
+const blockMax=n=>Number((vehOf(n)||{}).max)||0;
+const JOBS={'Driver':'Driver','Bucket':'Bucket (fills trolleys)','Own loader':'Own loader (paid per trip)'};
+let VEH={},DRV=[],STAFF=[],DRIVERS=[],LAB=[];
+const labDefault=()=>[
+ {n:'Saeed',job:'Driver',veh:'Ghazi',sal:1,from:'',left:''},{n:'Wazir',job:'Driver',veh:'Fiat Green',sal:1,from:'',left:''},
+ {n:'Imran',job:'Driver',veh:'Fiat Orange',sal:1,from:'',left:''},{n:'Zain',job:'Driver',veh:'Loader',sal:1,from:'',left:''},
+ {n:'Risalat',job:'Bucket',veh:'',sal:1,from:'',left:''},{n:'Salam',job:'Own loader',veh:'',sal:0,from:'',left:''}].map(l=>({...l,std:1}));
+const labOf=n=>(S.labour||[]).find(l=>l.n===n);
+const working=l=>!l.left;
+const onDay=(l,d)=>(!l.from||l.from<=d)&&(!l.left||l.left>=d);
+const inSpan=(l,a,b)=>(!l.from||l.from<=b)&&(!l.left||l.left>=a);
+function syncLab(){
+  if(!Array.isArray(S.labour)){S.labour=labDefault();save()}
+  if(!Array.isArray(S.vehicles)){S.vehicles=vehDefault();save()}
+  OWNV=S.vehicles.filter(v=>!v.off).map(v=>v.n);TROL=S.vehicles.filter(v=>v.type==='Trolley').map(v=>v.n);
+  LAB=S.labour;const act=LAB.filter(working);
+  VEH={};OWNV.forEach(v=>{const d=act.find(l=>l.job==='Driver'&&l.veh===v);VEH[v]=d?d.n:''});
+  act.filter(l=>l.job==='Own loader').forEach(l=>VEH[l.n+"'s loader"]=l.n);VEH['Self pickup']='';
+  DRV=act.map(l=>l.n);STAFF=act.filter(l=>l.sal).map(l=>l.n);DRIVERS=act.filter(l=>l.job!=='Bucket').map(l=>l.n);
+  let ch=0;if(!S.salary)S.salary={};if(!S.tripRate)S.tripRate={};
+  if(!S.salSet){STAFF.forEach(n=>S.salary[n]=12000);S.salSet=1;ch=1}
+  if(!S.drvSet){LAB.filter(l=>l.job==='Driver').forEach(l=>S.tripRate[l.n]=200);S.drvSet=1;ch=1}
+  LAB.filter(l=>l.job==='Bucket').forEach(l=>{if(!S.tripRate[l.n]){S.tripRate[l.n]=100;ch=1}});
+  if(ch)save();
+}
+const isBucket=n=>{const l=labOf(n);return l?l.job==='Bucket':false};
+const optsKeep=(a,sel)=>opts(sel&&!a.includes(sel)?a.concat([sel]):a,sel);
+const vehKeep=sel=>optsKeep(Object.keys(VEH),sel);
+const isLoad=l=>!['Bag','Piece'].includes(l);
+const isLdr=l=>/Loader$/.test(l);
+const cemFor=o=>isLoad(o.load)?S.orders.filter(c=>c.name===o.name&&c.load==='Bag'&&c.id!==o.id&&c.qty-delivered(c)>0&&c.qty-delivered(c)<=5):[];
+const ldrFor=c=>{if(c.load!=='Bag')return null;const n=c.qty-delivered(c);if(n<1||n>5)return null;return S.orders.find(o=>o.name===c.name&&isLoad(o.load)&&delivered(o)<o.qty)||null};
+const unit=(l,n)=>l==='Bag'?'bags':l==='Piece'?'pcs':(n===1?'load':'loads');
+
+function sample(){
+  const r={};const set=(m,a)=>{r[m]={};LOADS.forEach((l,i)=>{if(a[i])r[m][l]=a[i]})};
+  set('Bareek rait',[3000,6000,750,1500]);set('Moti rait',[2000,4000,500,1000]);set('Crush',[6500,13000,1625,3250]);
+  set('Mitti',[950,1900,250,500]);set('Malba',[950,1900,250,500]);set('Pain',[3750,7500,950,1900]);
+  set('Bestway cement',[0,0,0,0,0,0,1460]);set('Cherat cement',[0,0,0,0,0,0,1450]);set('Block 4x9x12',[]);set('Block 5x9x12',[0,0,0,0,0,0,0,67]);set('Block 6x8x12',[0,0,0,0,0,0,0,70]);
+  const D=(date,veh,drv,q)=>({date,veh,drv,q});
+  return {opening:0,rates:r,tripRate:{},salary:{},
+   orders:[],
+   cash:[]};
+}
+let S=sample();
+const syncMsg=t=>{const el=document.getElementById('syncmsg');if(el)el.textContent=t};
+const save=()=>BBM.save(S);
+function useState(s){S=s||sample();const b=sample().rates;MATS.forEach(m=>{if(!S.rates[m])S.rates[m]=b[m]})}
+let view='orders',filter='all',openId=null,retId=null,editId=null,tEdit=null,payMode='Khata',day=T,wk=null,tday=T,kname=null,cday=T;
+const shift=(s,n)=>{const [y,m,d]=s.split('-').map(Number);const x=new Date(y,m-1,d);x.setDate(x.getDate()+n);return iso(x)};
+const longDay=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
+try{view=localStorage.getItem('bbm-view')||'orders'}catch(e){}
+
+const delivered=o=>o.dels.reduce((a,d)=>a+Number(d.q),0);
+const retd=o=>(o.rets||[]).reduce((a,r)=>a+Number(r.q),0);
+const rateOf=(m,l)=>(S.rates[m]||{})[l]||'';
+const rateFor=(m,l,m2)=>{if(!l.startsWith('Half n Half'))return rateOf(m,l);const b=l.endsWith('Loader')?'Full Loader':'Full Trolley',a=rateOf(m,b),c=rateOf(m2,b);return a&&c?Math.round((a+c)/2):''};
+const matTxt=o=>o.mat2?`${o.mat} + ${o.mat2}`:o.mat;
+const loadTxt=o=>o.load==='Half n Half'?`Half n Half ${o.hn||'Trolley'}`:o.load;
+const dow=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).getDay()};
+const isFri=s=>dow(s)===5;
+const monOf=s=>shift(s,-((dow(s)+1)%7));
+const weekStart=monOf(T);wk=weekStart;
+const allTrips=()=>{const a=[];S.orders.forEach(o=>o.dels.forEach(d=>{if(!d.ride&&d.veh!=='Self pickup')a.push({...d,name:o.name,mat:matTxt(o)+(d.cem?' + '+d.cem:''),load:o.load,m1:o.mat,m2:o.mat2||''})}));(S.extra||[]).forEach((x,i)=>a.push({...x,name:x.note||'Other trip',mat:'',load:'Full Trolley',xi:i}));return a};
+const tc=t=>isLoad(t.load)?Number(t.q):1;
+const FILLMATS=['Bareek rait','Moti rait','Mitti','Malba','Crush','Pain'];
+const isFill=t=>TROL.includes(t.veh)&&String(t.load).includes('Trolley')&&(!t.m1||FILLMATS.includes(t.m1))&&(!t.m2||FILLMATS.includes(t.m2));
+const countFor=(n,list)=>{const l=labOf(n);return list.filter(t=>l&&l.job==='Bucket'?isFill(t)&&onDay(l,t.date):t.drv===n).reduce((a,t)=>a+tc(t),0)};
+function khata(){
+  const m={};
+  S.orders.filter(o=>o.pay==='Khata').forEach(o=>{const k=m[o.name]||(m[o.name]={taken:0,paid:0,pend:0});const kr=Number(o.kar||0),st=o.dels.length>0;k.taken+=o.qty*o.rate+kr-retd(o)*o.rate;k.pend+=(o.qty-delivered(o))*o.rate});
+  S.cash.filter(c=>c.cat==='Khata payment').forEach(c=>{const k=m[c.name]||(m[c.name]={taken:0,paid:0,pend:0});k.paid+=Number(c.amt)});
+  S.cash.filter(c=>c.cat==='Khata'||c.cat==='Bought for customer').forEach(c=>{const k=m[c.name]||(m[c.name]={taken:0,paid:0,pend:0});k.taken+=Number(c.amt)});
+  return Object.entries(m).map(([name,v])=>({name,...v,bal:v.taken-v.paid})).sort((a,b)=>b.bal-a.bal);
+}
+const sumCash=(t,date)=>S.cash.filter(c=>c.type===t&&c.date===date).reduce((a,c)=>a+Number(c.amt),0);
+const openOn=d=>S.opening+S.cash.filter(c=>c.date<d).reduce((a,c)=>a+(c.type==='in'?1:-1)*Number(c.amt),0);
+
+function kpis(){
+  const todays=S.orders.filter(o=>o.date===T).length;
+  const pend=S.orders.reduce((a,o)=>a+(isLoad(o.load)?Math.max(0,o.qty-delivered(o)):(delivered(o)<o.qty?1:0)),0);
+  const hand=openOn(T)+sumCash('in',T)-sumCash('out',T);
+  const ud=khata().reduce((a,k)=>a+k.bal,0);
+  document.getElementById('today').textContent='Office register · '+nice(T);
+  document.getElementById('kpis').innerHTML=[[todays,'orders today'],[pend,'trips still to go'],[rs(hand),'cash in hand'],[rs(ud),'total udhar']]
+   .map(([v,l])=>`<div class="kpi"><b class="num">${esc(v)}</b><span>${l}</span></div>`).join('');
+}
+const TABS=[['orders','Roznamcha'],['khata','Khata'],['cash','Cash book'],['stock','Cement stock'],['supp','Company khata'],['trips','Weekly trips'],['salary','Salary'],['labour','Labour'],['vehicles','Vehicles'],['rates','Rates']];
+function tabs(){
+  document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>`<button data-act="tab" data-v="${k}" aria-selected="${view===k}">${l}</button>`).join('');
+  TABS.forEach(([k])=>document.getElementById('v-'+k).classList.toggle('hidden',view!==k));
+}
+const opts=(a,sel)=>a.map(x=>`<option${x===sel?' selected':''}>${esc(x)}</option>`).join('');
+
+function orders(){
+  const names=[...new Set(S.orders.map(o=>o.name))];
+  const all=[...S.orders].sort((a,b)=>b.id-a.id);
+  let list=all.filter(o=>o.date===day);
+  const dayList=list;
+  if(filter==='pending')list=list.filter(o=>delivered(o)<o.qty);
+  if(filter==='done')list=list.filter(o=>delivered(o)>=o.qty);
+  const older=day===T?all.filter(o=>o.date<T&&delivered(o)<o.qty):[];
+  const tripsOn=d=>S.orders.reduce((a,o)=>a+o.dels.filter(t=>t.date===d&&!t.ride&&t.veh!=='Self pickup').length,0);
+  const amt=(a,p)=>a.filter(o=>o.pay===p).reduce((s,o)=>s+o.qty*o.rate+Number(o.kar||0),0);
+  const first=S.orders.reduce((m,o)=>o.date<m?o.date:m,T);
+  const days=[];for(let d=T;d>=first&&days.length<120;d=shift(d,-1))days.push(d);
+  const hist=days.map(d=>{const a=S.orders.filter(o=>o.date===d);return `<tr class="go${d===day?' cur':''}" data-act="goday" data-d="${d}"><td><b>${nice(d)}</b>${d===T?'<span class="tag">TODAY</span>':''}${isFri(d)?'<span class="tag" style="color:var(--mute)">OFF</span>':''}</td><td class="r num">${a.length||'–'}</td><td class="r num">${tripsOn(d)||'–'}</td><td class="r num">${amt(a,'Cash')?rs(amt(a,'Cash')):'–'}</td><td class="r num">${amt(a,'Khata')?rs(amt(a,'Khata')):'–'}</td></tr>`}).join('');
+  const eform=o=>{const hh=String(o.load).startsWith('Half n Half'),dv=delivered(o);return `<div class="dform">
+    <label>Customer<input id="e-name" value="${esc(o.name)}" autocomplete="off"></label>
+    <label>Material<select id="e-mat">${opts(MATS,o.mat)}</select></label>
+    <label>Load<select id="e-load">${opts(LOADS,o.load)}</select></label>
+    <label class="ehn${hh?'':' hidden'}">Second material<select id="e-mat2">${opts(MATS,o.mat2||'Crush')}</select></label>
+    <label>Quantity<input id="e-qty" type="number" min="${Math.max(1,dv)}" value="${o.qty}"></label>
+    <label>Rate (each)<input id="e-rate" type="number" min="0" value="${o.rate}"></label>
+    <label>Karaya (Rs)<input id="e-kar" type="number" min="0" value="${o.kar||''}" placeholder="0"></label>
+    <label style="grid-column:1/-1">Additional information<input id="e-notes" value="${esc(o.notes||'')}"></label>
+    <button class="btn" data-act="esave" data-id="${o.id}">Save changes</button><button class="btn ghost" data-act="ecancel">Close</button>
+    ${dv?`<p class="note" style="grid-column:1/-1;margin:0">${dv} already delivered, so quantity can't go below ${dv}. To change the vehicle of a trip, tap ✎ next to that trip.</p>`:''}</div>`};
+  const tform=(o,t,i)=>`<li style="display:block;border:0;padding:0"><div class="dform" style="margin:4px 0 8px">
+    <label>Vehicle<select id="tv-${o.id}" data-tv="${o.id}">${vehKeep(t.veh)}</select></label>
+    <label>Driver<select id="td-${o.id}">${optsKeep(DRIVERS,t.drv)}</select></label>
+    <button class="btn" data-act="tsave" data-id="${o.id}" data-i="${i}">Save</button>
+    <button class="btn ghost" data-act="tdel" data-id="${o.id}" data-i="${i}" style="color:var(--bad)">Remove trip</button>
+    <button class="btn ghost" data-act="tclose">Close</button></div></li>`;
+  const card=o=>{
+    const d=delivered(o),rt=retd(o),canRet=o.load==='Bag'&&d-rt>0,done=d>=o.qty,L=isLoad(o.load),lo=ldrFor(o),vdef=vehPick(lo?isLdr(lo.load):isLdr(o.load)),ddef=VEH[vdef]||DRIVERS[0]||'';
+    const bar=L&&o.qty<=12?`<div class="bar">${Array.from({length:o.qty},(_,i)=>`<i style="background:${i<d?'var(--acc)':'transparent'}"></i>`).join('')}</div>`
+      :`<div class="bar cont"><i style="width:${Math.min(100,d/o.qty*100)}%"></i></div>`;
+    const form=openId===o.id?`<div class="dform">
+      <label>Vehicle<select id="dv-${o.id}" data-veh="${o.id}">${opts(Object.keys(VEH),vdef)}</select></label>
+      <label>Driver<select id="dd-${o.id}">${opts(DRIVERS,ddef)}</select></label>
+      <label>${L?'Loads':'Quantity'}<input id="dq-${o.id}" type="number" min="1" value="${L?1:o.qty-d}"></label>
+      ${lo?`<label style="grid-column:1/-1;display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" data-withl="${o.id}" value="${lo.id}" checked style="width:22px;min-height:22px;flex:none"> Send with ${esc(lo.mat)} on the same trip (logs that trip too, counted as 1 trip)</label>`:''}
+      ${cemFor(o).map(c=>`<label style="grid-column:1/-1;display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" data-ride="${o.id}" value="${c.id}" checked style="width:22px;min-height:22px;flex:none"> Send ${c.qty-delivered(c)} ${esc(c.mat)} bags on this same trip (counted as 1 trip)</label>`).join('')}
+      ${o.load==='Piece'&&OWNV.some(blockMax)?`<p class="note" style="grid-column:1/-1;margin:0">${OWNV.filter(blockMax).map(n=>esc(n)+' takes '+blockMax(n)+' blocks a trip').join(', ')}. More than that is split into trips by itself.</p>`:''}
+      <button class="btn" data-act="savedel" data-id="${o.id}">Save trip</button></div>`:'';
+    return `<article class="card">
+      <div class="hd"><div><h3>${esc(o.name)}</h3><div class="what">${esc(matTxt(o))} · ${esc(loadTxt(o))} ×<span class="num">${o.qty}</span> · ${nice(o.date)}</div></div>
+      <button class="pill ${o.pay==='Khata'?'k':'c'}" data-act="togpay" data-id="${o.id}" style="border:0;cursor:pointer;min-height:32px" aria-label="Switch between Cash and Khata">${esc(o.pay)} ⇄</button></div>
+      ${bar}
+      <div class="prog"><span><b>${d}</b> of ${o.qty} ${unit(o.load,o.qty)} delivered${rt?` · <b class="bad">${rt} returned</b>`:''}</span><span class="num ${done?'ok':''}">${done?'Complete':rs((o.qty-d)*o.rate)+' left'}</span></div>
+      ${o.kar?`<div class="what" style="margin:8px 0 0">Karaya: <b class="num">${rs(o.kar)}</b></div>`:''}
+      ${lo&&!done?`<div class="what" style="margin:8px 0 0">Can go with the ${esc(lo.mat)} trip</div>`:''}
+      ${o.notes?`<div class="what" style="margin:8px 0 0">Note: ${esc(o.notes)}</div>`:''}
+      ${o.dels.length?`<ul class="trips">${o.dels.map((t,i)=>`<li><span>${L?'Trip '+(i+1):t.q+' '+unit(o.load,t.q)} · ${t.veh==='Self pickup'?'<b>Customer took it</b>':`<b>${esc(t.veh)}</b> · ${esc(t.drv)}`}${t.cem?' · <b>+ '+esc(t.cem)+'</b>':''}${t.ride?' · went on the same trip':''}</span><span>${nice(t.date)}${!t.ride?` <button class="btn ghost" style="min-height:32px;padding:0 8px" data-act="tedit" data-id="${o.id}" data-i="${i}" aria-label="Change vehicle">✎</button>`:''}</span></li>${tEdit===o.id+'|'+i?tform(o,t,i):''}`).join('')}</ul>`:''}
+      ${rt?`<ul class="trips">${o.rets.map((r,i)=>`<li><span><b class="bad">${r.q} bags returned</b> · ${rs(r.q*o.rate)} ${o.pay==='Khata'?'cut from khata':'given back in cash'}</span><span>${nice(r.date)} <button class="btn ghost" style="min-height:32px;padding:0 8px" data-act="retdel" data-id="${o.id}" data-i="${i}" aria-label="Remove return">✕</button></span></li>`).join('')}</ul>`:''}
+      ${form}
+      ${editId===o.id?eform(o):''}
+      ${retId===o.id?`<div class="dform"><label>Bags returned<input id="rq-${o.id}" type="number" min="1" max="${d-rt}" value="${d-rt}"></label><button class="btn" data-act="saveret" data-id="${o.id}">Save return</button><button class="btn ghost" data-act="cancelret">Cancel</button><p class="note" style="grid-column:1/-1;margin:0">${o.pay==='Khata'?'The money is cut from '+esc(o.name)+"'s khata":'The money goes in the Cash book as kharch, given back to '+esc(o.name)}. The bags go back into cement stock.</p></div>`:''}
+      <div class="foot">${!done&&openId!==o.id?`<button class="btn ghost" data-act="opendel" data-id="${o.id}">+ Log delivery</button>${!L?`<button class="btn ghost" data-act="selfpick" data-id="${o.id}">Customer took it</button>`:''}`:''}${canRet&&retId!==o.id?`<button class="btn ghost" data-act="openret" data-id="${o.id}">↩ Bags returned</button>`:''}<button class="btn ghost" data-act="bill" data-id="${o.id}">Bill</button>${editId!==o.id?`<button class="btn ghost" data-act="oedit" data-id="${o.id}">✎ Edit</button>`:''}<button class="btn ghost" data-act="ocancel" data-id="${o.id}" style="color:var(--bad)">Cancel order</button>${(()=>{const dn=S.orders.filter(x=>x.name===o.name&&x.date===o.date).length;return dn>1?`<button class="btn ghost" data-act="billday" data-id="${o.id}">Day bill (${dn} orders)</button>`:''})()}</div>
+    </article>`;
+  };
+  document.getElementById('v-orders').innerHTML=`
+  <div class="panel" style="margin-bottom:12px">
+   <div class="daybar">
+    <button class="btn ghost" data-act="day" data-n="-1" aria-label="Previous day">◀</button>
+    <h2>Roznamcha · ${longDay(day)}</h2>
+    <input type="date" id="r-day" value="${day}" max="${T}" aria-label="Choose day">
+    ${day!==T?'<button class="btn ghost" data-act="day" data-n="0">Today</button>':''}
+    <button class="btn ghost" data-act="day" data-n="1" aria-label="Next day" ${day>=T?'disabled style="opacity:.4"':''}>▶</button>
+   </div>
+   <div class="daysum">
+    <div><b class="num">${dayList.length}</b><span>orders this day</span></div>
+    <div><b class="num">${tripsOn(day)}</b><span>trips delivered</span></div>
+    <div><b class="num ok">${rs(amt(dayList,'Cash'))}</b><span>cash orders</span></div>
+    <div><b class="num bad">${rs(amt(dayList,'Khata'))}</b><span>khata orders</span></div>
+    <div><b class="num">${rs(dayList.reduce((s,o)=>s+Number(o.kar||0),0))}</b><span>karaya earned</span></div>
+   </div>
+  </div>
+  <div class="panel"><h2>New order for ${nice(day)}</h2>
+   <form class="form" id="of">
+    <label>Customer<select id="o-pick"><option value="">+ New customer</option><optgroup label="Khata customers">${khata().map(r=>r.name).sort().map(n=>`<option>${esc(n)}</option>`).join('')}</optgroup></select></label>
+    <label id="o-newwrap">New customer name<input id="o-name" placeholder="Write the name" autocomplete="off"></label>
+    <label>Material<select id="o-mat">${opts(MATS,'Bareek rait')}</select></label>
+    <label>Load<select id="o-load">${opts(LOADS,'Full Trolley')}</select></label>
+    <label class="hn hidden">Second material<select id="o-mat2">${opts(MATS,'Crush')}</select></label>
+    <label>Quantity<input id="o-qty" type="number" min="1" value="1" required></label>
+    <label>Rate (each)<input id="o-rate" type="number" min="0" value="${rateOf('Bareek rait','Full Trolley')}"></label>
+    <label>Karaya (Rs)<input id="o-kar" type="number" min="0" placeholder="0"></label>
+    <label>Payment<div class="seg"><button type="button" data-act="pay" data-p="Cash" aria-pressed="${payMode==='Cash'}">Cash</button><button type="button" data-act="pay" data-p="Khata" aria-pressed="${payMode==='Khata'}">Khata</button></div></label>
+    <label style="grid-column:1/-1">Additional information<input id="o-notes" placeholder="Address or anything extra"></label>
+    <button class="btn" type="submit">Add order</button>
+   </form><p class="note hidden" id="o-stock"></p></div>
+  <div class="row"><h2>Orders on ${nice(day)}</h2><div class="chips">${[['all','All'],['pending','Pending'],['done','Delivered']].map(([k,l])=>`<button data-act="filter" data-f="${k}" aria-pressed="${filter===k}">${l}</button>`).join('')}</div></div>
+  ${list.length?`<div class="cards">${list.map(card).join('')}</div>`:`<div class="empty">No orders written on ${nice(day)}.</div>`}
+  ${older.length?`<div class="row"><h2>Still pending from earlier days</h2></div><div class="cards">${older.map(card).join('')}</div>`:''}
+  ${(()=>{const cc=(S.cancelled||[]).map((c,i)=>({c,i})).filter(x=>x.c.o.date===day);return cc.length?`<div class="row"><h2>Cancelled orders</h2></div><div class="panel"><ul class="trips" style="border:0;margin:0">${cc.map(({c,i})=>`<li><span><s>${esc(c.o.name)} · ${esc(matTxt(c.o))} · ${esc(loadTxt(c.o))} ×${c.o.qty}</s>${c.o.dels.length?' · had '+c.o.dels.length+' trip'+(c.o.dels.length>1?'s':''):''}</span><span>cancelled ${nice(c.on)} <button class="btn ghost" style="min-height:32px;padding:0 10px" data-act="orestore" data-i="${i}">Undo</button></span></li>`).join('')}</ul></div>`:''})()}
+  <div class="row"><h2>Record of every day</h2></div>
+  <div class="panel"><div class="scroll"><table>
+   <thead><tr><th>Day</th><th class="r">Orders</th><th class="r">Trips</th><th class="r">Cash</th><th class="r">Khata</th></tr></thead>
+   <tbody>${hist}</tbody></table></div>
+   <p class="note">Every day gets its own page, even days with no orders. Tap a day to open its Roznamcha.</p></div>`;
+}
+function khataView(){
+  const k=khata();
+  const allNames=k.map(r=>r.name).sort();if(kname&&!allNames.includes(kname))kname=null;
+  let detail='';
+  if(kname){
+    const os=S.orders.filter(o=>o.name===kname);
+    const ds=[];os.forEach(o=>o.dels.forEach(d=>ds.push({d,o})));os.forEach(o=>(o.rets||[]).forEach(r=>ds.push({d:{date:r.date,q:-Number(r.q),drv:'Returned',veh:'Back to stock'},o})));
+    ds.sort((a,b)=>b.d.date.localeCompare(a.d.date));
+    const pend=os.filter(o=>delivered(o)<o.qty);
+    const pays=S.cash.filter(c=>c.cat==='Khata payment'&&c.name===kname).slice().reverse();
+    const kr=k.find(r=>r.name===kname)||{taken:0,paid:0,bal:0,pend:0};
+    const cashTaken=ds.filter(x=>x.o.pay==='Cash').reduce((a,x)=>a+Number(x.d.q)*x.o.rate,0)+os.filter(o=>o.pay==='Cash'&&o.dels.length).reduce((a,o)=>a+Number(o.kar||0),0);
+    const karRows=os.filter(o=>o.kar&&o.dels.length).map(o=>`<tr><td class="num">${nice(o.dels[0].date)}</td><td>Karaya<br><small style="color:var(--mute)">${esc(matTxt(o))}</small></td><td></td><td></td><td class="r num">${rs(o.kar)}</td><td><span class="pill ${o.pay==='Khata'?'k':'c'}">${esc(o.pay)}</span></td></tr>`).join('');
+    detail=`<div class="panel" style="margin-bottom:12px"><div class="daybar"><h2>${esc(kname)}</h2><button class="btn" data-act="billk">Khata statement</button><button class="btn ghost" data-act="kname" data-n="">✕ Close</button></div>
+     <div class="daysum"><div><b class="num">${rs(kr.taken)}</b><span>khata total</span></div><div><b class="num ok">${rs(kr.paid)}</b><span>paid on khata</span></div><div><b class="num bad">${rs(kr.bal)}</b><span>udhar left</span></div><div><b class="num">${rs(cashTaken)}</b><span>bought for cash</span></div></div>
+     <h3 style="margin:18px 0 6px">Material taken and who delivered it</h3>
+     ${ds.length?`<div class="scroll"><table><thead><tr><th>Date</th><th>Material</th><th class="r">Qty</th><th>Delivered by</th><th class="r">Amount</th><th>Cash / Khata</th></tr></thead><tbody>
+      ${ds.map(({d,o})=>`<tr><td class="num">${nice(d.date)}</td><td>${esc(matTxt(o))}<br><small style="color:var(--mute)">${d.q<0?'Bags returned':esc(loadTxt(o))}</small></td><td class="r num${d.q<0?' bad':''}">${d.q} ${unit(o.load,Math.abs(Number(d.q)))}</td><td><b>${esc(d.drv)}</b><br><small style="color:var(--mute)">${esc(d.veh)}</small></td><td class="r num">${(()=>{const k0=o.kar&&d===o.dels[0]?Number(o.kar):0;return (d.q<0?'−'+rs(-Number(d.q)*o.rate):rs(Number(d.q)*o.rate+k0))+(k0?`<br><small style="color:var(--mute)">incl. karaya ${rs(k0)}</small>`:'')})()}</td><td><span class="pill ${o.pay==='Khata'?'k':'c'}">${esc(o.pay)}</span></td></tr>`).join('')}
+      </tbody></table></div>`:'<p class="note">Nothing delivered yet.</p>'}
+     ${pend.length?`<h3 style="margin:18px 0 6px">Ordered, still to deliver</h3><ul class="trips">${pend.map(o=>`<li><span>${esc(matTxt(o))} · ${esc(loadTxt(o))} · ${o.qty-delivered(o)} of ${o.qty} left</span><span>${nice(o.date)}</span></li>`).join('')}</ul>`:''}
+     ${(()=>{const bf=S.cash.filter(c=>(c.cat==='Khata'||c.cat==='Bought for customer')&&c.name===kname).slice().reverse();return bf.length?`<h3 style="margin:18px 0 6px">Bought for them (added to khata)</h3><ul class="trips">${bf.map(c=>`<li><span>${esc(c.what||'Bought for them')} · <b class="num bad">${rs(c.amt)}</b></span><span>${nice(c.date)}</span></li>`).join('')}</ul>`:''})()}
+     <h3 style="margin:18px 0 6px">Payments</h3>
+     ${pays.length?`<ul class="trips">${pays.map(c=>`<li><span class="num ok">${rs(c.amt)}</span><span>${nice(c.date)}</span></li>`).join('')}</ul>`:'<p class="note">No khata payments yet.</p>'}
+    </div>`;
+  }
+  document.getElementById('v-khata').innerHTML=`<div class="panel" style="margin-bottom:12px"><label>Customer history<select id="k-name"><option value="">Choose a name…</option>${allNames.map(n=>`<option${n===kname?' selected':''}>${esc(n)}</option>`).join('')}</select></label></div>${detail}<div class="two">
+   <div class="panel"><h2>Khata balances</h2><div class="scroll"><table>
+    <thead><tr><th>Customer</th><th class="r">Total</th><th class="r">Paid</th><th class="r">Udhar</th></tr></thead>
+    <tbody>${k.map(r=>`<tr class="go${r.name===kname?' cur':''}" data-act="kname" data-n="${esc(r.name)}"><td><b>${esc(r.name)}</b> ›</td><td class="r num">${rs(r.taken)}</td><td class="r num">${rs(r.paid)}</td><td class="r num ${r.bal>0?'bad':'ok'}">${rs(r.bal)}</td></tr>`).join('')}
+    <tr class="tot"><td>Total</td><td></td><td></td><td class="r num bad">${rs(k.reduce((a,r)=>a+r.bal,0))}</td></tr></tbody></table></div>
+    <p class="note">Tap a name to see everything they took. The whole order goes on the khata as soon as it is written, delivered or not. Still to deliver: ${k.filter(r=>r.pend>0).map(r=>esc(r.name)+' '+rs(r.pend)).join(', ')||'nothing'}.</p></div>
+   <div class="panel"><h2>Receive a payment</h2><form class="form" id="pf">
+    <label>Customer<select id="p-name">${opts(k.map(r=>r.name))}</select></label>
+    <label>Amount<input id="p-amt" type="number" min="1" required></label>
+    <button class="btn" type="submit">Cut from khata</button></form>
+    <p class="note">The payment goes into today's Cash book by itself as wasool from this customer.</p>
+    <div class="scroll"><table><thead><tr><th>Date</th><th>Customer</th><th class="r">Paid</th></tr></thead><tbody>
+    ${S.cash.filter(c=>c.cat==='Khata payment').slice().reverse().map(c=>`<tr><td>${nice(c.date)}</td><td>${esc(c.name)}</td><td class="r num">${rs(c.amt)}</td></tr>`).join('')}</tbody></table></div></div></div>`;
+}
+function cName(cat){
+  const list=cat==='Khata payment'?khata().map(r=>r.name).sort():cat==='Khata'?[...new Set(S.orders.map(o=>o.name).concat(khata().map(r=>r.name)))].sort():['Advance','Salary'].includes(cat)?STAFF:cat==='Trip pay'?DRV:null;
+  return 'Name / detail'+(list?`<select id="c-name">${opts(list)}</select>`:`<input id="c-name" required placeholder="e.g. Diesel, Zain" autocomplete="off">`);
+}
+function cashView(){
+  const inn=S.cash.filter(c=>c.type==='in'&&c.date===cday),out=S.cash.filter(c=>c.type==='out'&&c.date===cday);
+  const op=openOn(cday),wi=sumCash('in',cday),wo=sumCash('out',cday);
+  const firstC=S.cash.reduce((m,c)=>c.date<m?c.date:m,T);
+  const cdays=[];for(let d=T;d>=firstC&&cdays.length<370;d=shift(d,-1))cdays.push(d);
+  const chist=cdays.map(d=>{const o=openOn(d),i=sumCash('in',d),x=sumCash('out',d);return `<tr class="go${d===cday?' cur':''}" data-act="gocday" data-d="${d}"><td><b>${nice(d)}</b>${d===T?'<span class="tag">TODAY</span>':''}${isFri(d)?'<span class="tag" style="color:var(--mute)">OFF</span>':''}</td><td class="r num">${rs(o)}</td><td class="r num ok">${i?rs(i):'–'}</td><td class="r num bad">${x?rs(x):'–'}</td><td class="r num"><b>${rs(o+i-x)}</b></td></tr>`}).join('');
+  const tbl=(a,h)=>`<div class="panel"><h2>${h}</h2><div class="scroll"><table><tbody>${a.map(c=>`<tr><td>${esc(c.name)}<br><small style="color:var(--mute)">${esc(c.cat)}${c.what?' · '+esc(c.what):''}${c.cat==='Khata'||c.cat==='Bought for customer'?' · added to khata':''}</small></td><td class="r num">${rs(c.amt)}</td></tr>`).join('')||'<tr><td>Nothing yet</td></tr>'}
+   <tr class="tot"><td>Total</td><td class="r num">${rs(a.reduce((s,c)=>s+Number(c.amt),0))}</td></tr></tbody></table></div></div>`;
+  document.getElementById('v-cash').innerHTML=`
+  <div class="panel"><div class="daybar" style="margin-bottom:12px">
+    <button class="btn ghost" data-act="cday" data-n="-1" aria-label="Previous day">◀</button>
+    <h2>Cash book · ${longDay(cday)}</h2>
+    <input type="date" id="c-day" value="${cday}" max="${T}" aria-label="Choose day">
+    ${cday!==T?'<button class="btn ghost" data-act="cday" data-n="0">Today</button>':''}
+    <button class="btn ghost" data-act="cday" data-n="1" aria-label="Next day" ${cday>=T?'disabled style="opacity:.4"':''}>▶</button></div>
+   <div class="kpis" style="margin:0">
+   <div class="kpi" style="background:var(--soft)"><b class="num">${rs(op)}</b><span>opening (day before's closing)</span></div>
+   <div class="kpi" style="background:var(--soft)"><b class="num ok">+ ${rs(wi)}</b><span>wasool</span></div>
+   <div class="kpi" style="background:var(--soft)"><b class="num bad">− ${rs(wo)}</b><span>kharch</span></div>
+   <div class="kpi" style="background:var(--soft)"><b class="num">${rs(op+wi-wo)}</b><span>closing, carried to next day</span></div></div></div>
+  <div class="panel" style="margin-top:12px"><h2>Add entry for ${nice(cday)}</h2><form class="form" id="cf">
+   <label>Type<select id="c-type"><option value="out">Kharch</option><option value="in">Wasool</option></select></label>
+   <label>Category<select id="c-cat">${opts(['Other kharch','Khata','Advance','Salary','Trip pay'])}</select></label>
+   <label id="c-namewrap">${cName('Other kharch')}</label>
+   <label id="c-whatwrap" class="hidden">What was bought<input id="c-what" placeholder="e.g. Steel, bricks" autocomplete="off"></label>
+   <label>Amount<input id="c-amt" type="number" min="1" required></label>
+   <button class="btn" type="submit">Add</button></form>
+   <p class="note">Cash orders and khata payments land here by themselves as wasool. A Wasool marked Khata payment here is also cut from that customer's khata. A Kharch marked Khata is something we bought for them that isn't our material: the cash goes out here and the same amount is added to their khata. An Advance is cut from that person's salary.</p></div>
+  <div class="two" style="margin-top:12px">${tbl(inn,'Wasool')}${tbl(out,'Kharch')}</div>
+  <div class="row"><h2>Record of every day</h2></div>
+  <div class="panel"><div class="scroll"><table>
+   <thead><tr><th>Day</th><th class="r">Opening</th><th class="r">Wasool</th><th class="r">Kharch</th><th class="r">Closing</th></tr></thead>
+   <tbody>${chist}</tbody></table></div>
+   <p class="note">Tap a day to see its wasool and kharch. Each day's closing is the next day's opening.</p></div>`;
+}
+function weekData(w){
+  const days=[0,1,2,3,4,5,6].map(i=>shift(w,i)),end=days[6];
+  const inWk=allTrips().filter(t=>t.date>=w&&t.date<=end);
+  if(!S.tripRate.Risalat)S.tripRate.Risalat=100;
+  if(!S.drvSet){['Saeed','Wazir','Imran','Zain'].forEach(n=>S.tripRate[n]=200);S.drvSet=1;save()}
+  const names=[...new Set(LAB.filter(l=>inSpan(l,w,end)).map(l=>l.n).concat(inWk.map(t=>t.drv).filter(n=>n&&n!=='Customer')))];
+  const rows=names.map(n=>{const per=days.map(d=>countFor(n,inWk.filter(t=>t.date===d)));const c=per.reduce((a,b)=>a+b,0);const r=Number(S.tripRate[n]||0);return {n,per,c,r,pay:c*r}});
+  return {days,end,inWk,rows,total:rows.reduce((a,r)=>a+r.c,0),pay:rows.reduce((a,r)=>a+r.pay,0)};
+}
+function tripsView(){
+  if(!S.paidWeeks)S.paidWeeks={};
+  const W=weekData(wk),{days,end,inWk,rows}=W,paid=S.paidWeeks[wk];
+  const sd=s=>{const [y,m,d]=s.split('-').map(Number);const x=new Date(y,m-1,d);return x.toLocaleDateString('en-GB',{weekday:'short'})+'<br>'+d};
+  const dayTot=days.map((_,i)=>rows.reduce((a,r)=>a+r.per[i],0));
+  const show=days.map((d,i)=>!isFri(d)||dayTot[i]>0);
+  const log=days.slice().reverse().filter(d=>d<=T&&(!isFri(d)||inWk.some(t=>t.date===d))).map(d=>{const a=inWk.filter(t=>t.date===d),c=a.reduce((s,t)=>s+tc(t),0);
+    return `<div class="dlog"><h3>${longDay(d)}<span>${c} trip${c===1?'':'s'}</span></h3>${a.length?`<ul class="trips">${a.map(t=>`<li><span><b>${esc(t.drv)}</b> · ${esc(t.veh)}${tc(t)>1?' · '+tc(t)+' loads':''}</span><span>${esc(t.name)} · ${esc(t.mat)}</span></li>`).join('')}</ul>`:'<p class="note" style="margin:4px 0 0">No trips this day.</p>'}</div>`}).join('');
+  const firstDate=allTrips().reduce((m,t)=>t.date<m?t.date:m,T);
+  const weeks=[];for(let w=weekStart;w>=monOf(firstDate)&&weeks.length<60;w=shift(w,-7))weeks.push(w);
+  const hist=weeks.map(w=>{const d=weekData(w),p=S.paidWeeks[w];return `<tr class="go${w===wk?' cur':''}" data-act="gowk" data-w="${w}"><td><b>${nice(w)} – ${nice(shift(w,5))}</b>${w===weekStart?'<span class="tag">THIS WEEK</span>':''}</td><td class="r num">${d.total}</td><td class="r num">${p?rs(p.amt):(d.pay?rs(d.pay):'–')}</td><td class="r ${p?'ok':(w===weekStart?'':'bad')}">${p?'Paid':(w===weekStart?'Running':'Not paid')}</td></tr>`}).join('');
+  const dT=allTrips().filter(t=>t.date===tday);
+  const dCount=n=>countFor(n,dT);
+  const dTot=dT.reduce((a,t)=>a+tc(t),0);
+  const dayPanel=`<div class="panel" style="margin-bottom:12px"><div class="daybar">
+    <button class="btn ghost" data-act="tday" data-n="-1" aria-label="Previous day">◀</button>
+    <h2>Trips · ${longDay(tday)}${isFri(tday)?' (off)':''}</h2>
+    <input type="date" id="t-day" value="${tday}" max="${T}" aria-label="Choose day">
+    ${tday!==T?'<button class="btn ghost" data-act="tday" data-n="0">Today</button>':''}
+    <button class="btn ghost" data-act="tday" data-n="1" aria-label="Next day" ${tday>=T?'disabled style="opacity:.4"':''}>▶</button></div>
+   <div class="daysum"><div><b class="num">${dTot}</b><span>trips this day</span></div>${[...new Set(LAB.filter(l=>onDay(l,tday)).map(l=>l.n).concat(dT.map(t=>t.drv).filter(n=>n&&n!=='Customer')))].map(n=>`<div><b class="num">${dCount(n)}</b><span>${esc(n)}${isBucket(n)?' · trolleys filled':''}</span></div>`).join('')}</div>
+   ${dT.length?`<ul class="trips">${dT.map(t=>`<li><span><b>${esc(t.drv)}</b> · ${esc(t.veh)}${tc(t)>1?' · '+tc(t)+' trips':''}</span><span>${esc(t.name)}${t.mat?' · '+esc(t.mat):''}${t.xi!=null?` <button class="btn ghost" style="min-height:32px;padding:0 8px" data-act="xdel" data-i="${t.xi}" aria-label="Remove trip">✕</button>`:''}</span></li>`).join('')}</ul>`:'<p class="note">No trips on this day yet.</p>'}
+   <form class="dform" id="xf">
+    <label>Vehicle<select id="x-veh" data-xveh="1">${opts(Object.keys(VEH).filter(v=>v!=='Self pickup'),vehPick(0))}</select></label>
+    <label>Driver<select id="x-drv">${opts(DRIVERS,VEH[vehPick(0)]||DRIVERS[0])}</select></label>
+    <label>Trips<input id="x-q" type="number" min="1" value="1"></label>
+    <label>For / note<input id="x-note" placeholder="e.g. own site"></label>
+    <button class="btn" type="submit">Add trip</button></form>
+   <p class="note">Deliveries logged on the Roznamcha show here by themselves. Use Add trip only for a trip that is not on an order.</p></div>`;
+  document.getElementById('v-trips').innerHTML=dayPanel+`
+  <div class="panel" style="margin-bottom:12px"><div class="daybar">
+    <button class="btn ghost" data-act="wk" data-n="-7" aria-label="Previous week">◀</button>
+    <h2>Week ${nice(wk)} – ${nice(shift(wk,5))}</h2>
+    ${wk!==weekStart?'<button class="btn ghost" data-act="wk" data-n="0">This week</button>':''}
+    <button class="btn ghost" data-act="wk" data-n="7" aria-label="Next week" ${wk>=weekStart?'disabled style="opacity:.4"':''}>▶</button></div>
+   <div class="daysum">
+    <div><b class="num">${W.total}</b><span>trips this week</span></div>
+    <div><b class="num">${rs(W.pay)}</b><span>trip pay</span></div>
+    <div><b class="num ${paid?'ok':''}">${paid?'Paid':'Not paid'}</b><span>${paid?'on '+nice(paid.date):'status'}</span></div></div></div>
+  <div class="panel"><h2>Trips day by day</h2><div class="scroll"><table class="grid">
+   <thead><tr><th>Driver</th>${days.map((d,i)=>show[i]?`<th class="${d===T?'today':''}${d===tday?' sel':''}" ${d<=T?`data-act="tday" data-d="${d}"`:''}>${sd(d)}${isFri(d)?'<br><small>off</small>':''}</th>`:'').join('')}<th>Total</th><th>Rate</th><th>Pay</th></tr></thead><tbody>
+   ${rows.map(r=>`<tr><td><b>${esc(r.n)}</b>${(labOf(r.n)||{}).job==='Own loader'?'<br><small style="color:var(--mute)">own loader</small>':''}${isBucket(r.n)?'<br><small style="color:var(--mute)">trolleys filled</small>':''}${(labOf(r.n)||{}).left?`<br><small style="color:var(--bad)">left ${nice(labOf(r.n).left)}</small>`:''}</td>${r.per.map((v,i)=>show[i]?`<td class="num ${v?'':'z'}">${v||'·'}</td>`:'').join('')}<td class="num"><b>${r.c}</b></td>
+    <td><input type="number" min="0" data-trip="${r.n}" value="${S.tripRate[r.n]||''}" placeholder="rate" style="max-width:90px" aria-label="Rate per trip for ${r.n}"></td><td class="num">${r.r?rs(r.pay):'–'}</td></tr>`).join('')}
+   <tr class="tot"><td>Total</td>${dayTot.map((v,i)=>show[i]?`<td class="num">${v||'·'}</td>`:'').join('')}<td class="num">${W.total}</td><td></td><td class="num">${rs(W.pay)}</td></tr></tbody></table></div>
+   <div class="paidbox">${paid?`<span class="ok">Paid ${rs(paid.amt)} on ${nice(paid.date)}. Entered in the Cash book as Trip pay.</span><button class="btn ghost" data-act="wkunpay">Undo</button>`
+     :`<span>${W.pay?'Pay everyone for this week in one go. It goes into today\'s Cash book as kharch.':'Set each driver\'s rate per trip to work out the pay.'}</span><button class="btn" data-act="wkpay" ${W.pay?'':'disabled style="opacity:.4"'}>Mark week paid</button>`}</div>
+   <p class="note">Each day's trips add up into this week. Tap a day to open it. A delivery of several loads counts as that many trips. ${LAB.filter(l=>l.job==='Bucket'&&working(l)).map(l=>esc(l.n)).join(', ')||'The bucket labour'} gets paid for every trolley (${TROL.map(esc).join(', ')}) he fills with bareek rait, moti rait, mitti, malba, crush or pain. Loader trips, cement and blocks don't count for the bucket labour. Cement bags (5 or less) sent along on a trolley or loader trip are not counted as an extra trip.</p></div>
+  <div class="row"><h2>Record of every week</h2></div>
+  <div class="panel"><div class="scroll"><table>
+   <thead><tr><th>Week</th><th class="r">Trips</th><th class="r">Pay</th><th class="r">Status</th></tr></thead><tbody>${hist}</tbody></table></div>
+   <p class="note">Tap a week to open it. Weeks run Saturday to Thursday. Friday is off.</p></div>`;
+}
+const monName=m=>{const [y,mo]=m.split('-').map(Number);return new Date(y,mo-1,1).toLocaleDateString('en-GB',{month:'long',year:'numeric'})};
+function salRows(mon){
+  const a=mon+'-01',b=mon+'-31';
+  const list=LAB.filter(l=>l.sal).map(l=>l.n).filter(n=>{const l=labOf(n);if(inSpan(l,a,b))return true;if(S.cuts[mon+'|'+n])return true;const adv=S.cash.filter(c=>c.cat==='Advance'&&c.name===n).reduce((x,c)=>x+Number(c.amt),0);const cd=Object.entries(S.cuts).filter(([k])=>k.endsWith('|'+n)).reduce((x,[,v])=>x+Number(v.cut),0);return adv-cd>0});
+  return list.map(n=>{
+    const key=mon+'|'+n,paid=S.cuts[key];
+    const advAll=S.cash.filter(c=>c.cat==='Advance'&&c.name===n).reduce((a,c)=>a+Number(c.amt),0);
+    const cutDone=Object.entries(S.cuts).filter(([k])=>k.endsWith('|'+n)).reduce((a,[,v])=>a+Number(v.cut),0);
+    const s=Number(S.salary[n]||0);
+    const owe=advAll-cutDone+(paid?Number(paid.cut):0);
+    const cut=paid?Number(paid.cut):Math.max(0,Math.min(Number(S.cutPlan[key])||0,owe,s));
+    return {n,key,s,owe,cut,paid,net:paid?paid.net:s-cut,left:owe-cut};
+  });
+}
+function salaryView(){
+  if(!S.salSet){STAFF.forEach(n=>S.salary[n]=12000);S.salSet=1;save()}
+  if(!S.cuts)S.cuts={};if(!S.cutPlan)S.cutPlan={};
+  const mon=T.slice(0,7),rows=salRows(mon);
+  document.getElementById('v-salary').innerHTML=`<div class="panel"><h2>${monName(mon)}</h2><div class="scroll"><table>
+   <thead><tr><th>Name</th><th class="r">Salary</th><th class="r">Advance owed</th><th class="r">Cut this month</th><th class="r">To pay</th><th class="r">Advance left</th><th></th></tr></thead><tbody>
+   ${rows.map(r=>`<tr><td><b>${esc(r.n)}</b>${(labOf(r.n)||{}).left?`<br><small style="color:var(--bad)">left ${nice(labOf(r.n).left)}</small>`:''}</td>
+    <td class="r">${r.paid?`<span class="num">${rs(r.s)}</span>`:`<input type="number" min="0" data-sal="${r.n}" value="${S.salary[r.n]||''}" style="max-width:100px" aria-label="Salary for ${r.n}">`}</td>
+    <td class="r num ${r.owe?'bad':''}">${rs(r.owe)}</td>
+    <td class="r">${r.paid?`<span class="num">${rs(r.cut)}</span>`:(r.owe?`<input type="number" min="0" max="${Math.min(r.owe,r.s)}" data-cut="${r.key}" value="${S.cutPlan[r.key]||''}" placeholder="0" style="max-width:100px" aria-label="Advance to cut from ${r.n}">`:'–')}</td>
+    <td class="r num"><b>${rs(r.net)}</b></td>
+    <td class="r num ${r.left?'bad':''}">${rs(r.left)}</td>
+    <td class="r">${r.paid?`<span class="ok">Paid ${nice(r.paid.date)}</span> <button class="btn ghost" style="min-height:32px;padding:0 8px" data-act="salundo" data-k="${r.key}">Undo</button>`:`<button class="btn" style="min-height:36px;padding:0 12px" data-act="salpay" data-n="${r.n}">Pay</button>`}</td></tr>`).join('')}
+   </tbody></table></div>
+   <p class="note">Advance owed is everything taken and not yet cut, from any month. Type how much to cut this month, or leave it 0. Whatever isn't cut carries to next month. Pay puts the salary in today's Cash book as kharch. Trip money is separate, on the Weekly trips tab. Only labour on salary show here; add or remove labour on the Labour tab. Someone who has left still shows while they have advance to return.</p></div>`;
+}
+function salaryViewOld(){
+  if(!S.salSet){STAFF.forEach(n=>S.salary[n]=12000);S.salSet=1;save()}
+  const mon=T.slice(0,7);
+  const rows=STAFF.map(n=>{const adv=S.cash.filter(c=>c.cat==='Advance'&&c.name===n&&c.date.startsWith(mon)).reduce((a,c)=>a+Number(c.amt),0);const s=Number(S.salary[n]||0);return {n,adv,s,net:s-adv}});
+  document.getElementById('v-salary').innerHTML=`<div class="panel"><h2>${new Date().toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</h2><div class="scroll"><table>
+   <thead><tr><th>Name</th><th class="r">Monthly salary</th><th class="r">Advance taken</th><th class="r">To pay</th></tr></thead><tbody>
+   ${rows.map(r=>`<tr><td><b>${r.n}</b></td><td class="r"><input type="number" min="0" data-sal="${r.n}" value="${S.salary[r.n]||''}" placeholder="not set" aria-label="Salary for ${r.n}"></td><td class="r num ${r.adv?'bad':''}">${rs(r.adv)}</td><td class="r num"><b>${r.s?rs(r.net):'–'}</b></td></tr>`).join('')}
+   </tbody></table></div><p class="note">Salary is paid at month end. Trip money is separate, on the Weekly trips tab. Salam is not on salary.</p></div>`;
+}
+const CEM=['Bestway cement','Cherat cement'];
+function stockData(){
+  if(!S.stock)S.stock={open:{'Bestway cement':0,'Cherat cement':0},ins:[]};
+  return CEM.map(m=>{const ord=S.orders.filter(o=>o.mat===m);const inn=S.stock.ins.filter(x=>x.mat===m).reduce((a,x)=>a+Number(x.bags),0);
+    const ret=ord.reduce((a,o)=>a+retd(o),0),out=ord.reduce((a,o)=>a+delivered(o),0),booked=ord.reduce((a,o)=>a+Math.max(0,o.qty-delivered(o)),0),open=Number(S.stock.open[m]||0),have=open+inn-out+ret;
+    return {m,open,inn,out,ret,have,booked,free:have-booked}});
+}
+function stockView(){
+  const r=stockData();
+  const mv=[];S.stock.ins.forEach((x,i)=>mv.push({date:x.date,mat:x.mat,inn:Number(x.bags),txt:(x.note||'Received')+(x.rate?' · '+rs(x.rate)+' per bag':'')+(x.paid?' · paid cash':''),i}));
+  S.orders.filter(o=>CEM.includes(o.mat)).forEach(o=>o.dels.forEach(d=>mv.push({date:d.date,mat:o.mat,out:Number(d.q),txt:o.name+' · '+d.veh+(d.ride?' (same trip)':'')})));
+  S.orders.filter(o=>CEM.includes(o.mat)).forEach(o=>(o.rets||[]).forEach(r=>mv.push({date:r.date,mat:o.mat,inn:Number(r.q),txt:'Returned by '+o.name})));
+  mv.sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('v-stock').innerHTML=`<div class="two">${r.map(x=>`<div class="panel"><h2>${x.m}</h2>
+    <div class="daysum" style="margin-top:0"><div><b class="num ${x.have<50?'bad':''}">${x.have}</b><span>bags in stock</span></div><div><b class="num">${x.booked}</b><span>booked, not delivered</span></div><div><b class="num ${x.free<0?'bad':'ok'}">${x.free}</b><span>free to sell</span></div></div>
+    ${x.free<50?`<p class="bad" style="margin:10px 0 0">${x.free<0?'More booked than in stock. Order cement.':'Stock is low. Order cement soon.'}</p>`:''}
+    <p class="note">Start ${x.open} + received ${x.inn} − delivered ${x.out}${x.ret?' + returned '+x.ret:''} = ${x.have}</p></div>`).join('')}</div>
+  <p class="note">New cement is entered on the Company khata tab and comes into stock by itself. Delivered cement goes out of stock by itself when a trip is logged on the Roznamcha. Bags a customer returns come back into stock by themselves.</p>
+  <div class="row"><h2>Stock in and out</h2></div>
+  <div class="panel"><div class="scroll"><table><thead><tr><th>Date</th><th>Company</th><th class="r">In</th><th class="r">Out</th><th>Detail</th></tr></thead><tbody>
+    ${mv.slice(0,80).map(x=>`<tr><td class="num">${nice(x.date)}</td><td>${esc(x.mat.replace(' cement',''))}</td><td class="r num ok">${x.inn?'+'+x.inn:''}</td><td class="r num bad">${x.out?'−'+x.out:''}</td><td>${esc(x.txt)}${x.i!=null?` <button class="btn ghost" style="min-height:32px;padding:0 8px" data-act="sdel" data-i="${x.i}" aria-label="Remove entry">✕</button>`:''}</td></tr>`).join('')||'<tr><td colspan="5">Nothing yet</td></tr>'}
+    </tbody></table></div></div>
+  <div class="panel" style="margin-top:12px"><h2>Stock at start</h2><div class="form">${CEM.map(m=>`<label>${m} (bags)<input type="number" min="0" data-sopen="${m}" value="${S.stock.open[m]||0}"></label>`).join('')}</div>
+    <p class="note">Count the bags in the godown once and enter it here. After that, stock updates by itself.</p></div>`;
+}
+function suppView(){
+  stockData();if(!S.stock.pays)S.stock.pays=[];
+  const sup=CEM.map(m=>{const ins=S.stock.ins.filter(x=>x.mat===m);const bought=ins.reduce((a,x)=>a+Number(x.bags)*Number(x.rate||0),0);const paid=ins.filter(x=>x.paid).reduce((a,x)=>a+x.bags*x.rate,0)+S.stock.pays.filter(p=>p.mat===m).reduce((a,p)=>a+Number(p.amt),0);return {m,bought,paid,owe:bought-paid}});
+  const noRate=S.stock.ins.filter(x=>!x.rate).length;
+  const led=[];S.stock.ins.forEach(x=>{led.push({date:x.date,mat:x.mat,txt:x.bags+' bags received'+(x.note?' · '+x.note:''),dr:Number(x.bags)*Number(x.rate||0)});if(x.paid)led.push({date:x.date,mat:x.mat,txt:'Paid cash on delivery',cr:x.bags*x.rate})});
+  S.stock.pays.forEach(p=>led.push({date:p.date,mat:p.mat,txt:'Payment'+(p.note?' · '+p.note:''),cr:Number(p.amt)}));
+  led.sort((a,b)=>b.date.localeCompare(a.date));
+  document.getElementById('v-supp').innerHTML=`<div class="panel" style="margin-bottom:12px"><h2>Cement received</h2><form class="form" id="sf">
+    <label>Date<input type="date" id="s-date" value="${T}" max="${T}"></label>
+    <label>Company<select id="s-mat">${opts(CEM)}</select></label>
+    <label>Bags<input type="number" id="s-bags" min="1" required></label>
+    <label>Rate per bag<input type="number" id="s-rate" min="0" required></label>
+    <label>From / note<input id="s-note" placeholder="e.g. dealer name"></label>
+    <label style="grid-column:1/-1;display:flex;gap:10px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" id="s-paid" style="width:22px;min-height:22px;flex:none"> Paid cash now (goes in that day's Cash book as kharch). Not ticked = added to what we owe the company.</label>
+    <button class="btn" type="submit">Add cement</button></form>
+    <p class="note">The bags go into the Cement stock tab by themselves.</p></div>
+  <div class="two"><div class="panel"><h2>What we owe</h2><div class="scroll"><table><thead><tr><th>Company</th><th class="r">Bought</th><th class="r">Paid</th><th class="r">We owe</th></tr></thead><tbody>
+    ${sup.map(s=>`<tr><td><b>${s.m.replace(' cement','')}</b></td><td class="r num">${rs(s.bought)}</td><td class="r num ok">${rs(s.paid)}</td><td class="r num ${s.owe>0?'bad':'ok'}">${rs(s.owe)}</td></tr>`).join('')}
+    <tr class="tot"><td>Total</td><td></td><td></td><td class="r num bad">${rs(sup.reduce((a,s)=>a+s.owe,0))}</td></tr></tbody></table></div>
+    <p class="note">Cement received above without "Paid cash now" is added here by itself. Bought = bags × rate per bag.${noRate?` ${noRate} delivery has no rate, so it isn't counted. Add the rate to count it.`:''}</p></div>
+   <div class="panel"><h2>Pay a cement company</h2><form class="form" id="spf">
+    <label>Company<select id="sp-mat">${opts(CEM)}</select></label>
+    <label>Amount<input type="number" id="sp-amt" min="1" required></label>
+    <label>Date<input type="date" id="sp-date" value="${T}" max="${T}"></label>
+    <label>Note<input id="sp-note" placeholder="e.g. cheque, bank"></label>
+    <button class="btn" type="submit">Pay</button></form>
+    <p class="note">The payment is cut from the company's khata and goes in that day's Cash book as kharch.</p>
+    <ul class="trips">${S.stock.pays.map((p,i)=>({p,i})).reverse().map(({p,i})=>`<li><span><b>${esc(p.mat.replace(' cement',''))}</b> · <span class="num ok">${rs(p.amt)}</span>${p.note?' · '+esc(p.note):''}</span><span>${nice(p.date)} <button class="btn ghost" style="min-height:32px;padding:0 8px" data-act="spdel" data-i="${i}" aria-label="Remove payment">✕</button></span></li>`).join('')||'<li><span>No payments yet</span></li>'}</ul></div></div>
+  <div class="row"><h2>Company khata record</h2></div>
+  <div class="panel"><div class="scroll"><table><thead><tr><th>Date</th><th>Company</th><th>Detail</th><th class="r">Bought</th><th class="r">Paid</th></tr></thead><tbody>
+    ${led.map(x=>`<tr><td class="num">${nice(x.date)}</td><td>${esc(x.mat.replace(' cement',''))}</td><td>${esc(x.txt)}</td><td class="r num bad">${x.dr?rs(x.dr):''}</td><td class="r num ok">${x.cr?rs(x.cr):''}</td></tr>`).join('')||'<tr><td colspan="5">Nothing yet</td></tr>'}</tbody></table></div></div>`;
+}
+
+let labEdit=null,labLeft=null,labMsg='',labAdd=false;
+const hasRec=n=>S.orders.some(o=>o.dels.some(d=>d.drv===n))||(S.extra||[]).some(x=>x.drv===n)||S.cash.some(c=>['Advance','Salary','Trip pay'].includes(c.cat)&&(c.name===n||c.name.startsWith(n+' (')))||Object.keys(S.cuts||{}).some(k=>k.endsWith('|'+n))||isBucket(n)&&allTrips().some(t=>isFill(t)&&onDay(labOf(n),t.date));
+function labForm(l){
+  const x=l||{n:'',job:'Driver',veh:'',sal:1,from:T};
+  const rate=l?(S.tripRate[l.n]||''):200,sal=l?(S.salary[l.n]||''):12000;
+  return `<form class="dform" id="lf" data-old="${esc(l?l.n:'')}" style="margin-top:10px">
+   <label>Name<input id="l-n" required value="${esc(x.n)}" autocomplete="off" placeholder="e.g. Asif"></label>
+   <label>Job<select id="l-job">${Object.entries(JOBS).map(([k,t])=>`<option value="${k}"${k===x.job?' selected':''}>${t}</option>`).join('')}</select></label>
+   <label>Vehicle he drives<select id="l-veh"><option value="">No fixed vehicle (any)</option>${OWNV.map(v=>`<option${v===x.veh?' selected':''}>${esc(v)}</option>`).join('')}</select></label>
+   <label>Pay<select id="l-sal"><option value="1"${x.sal?' selected':''}>Salary + trip money</option><option value="0"${x.sal?'':' selected'}>Trip money only</option></select></label>
+   <label>Monthly salary (Rs)<input id="l-salary" type="number" min="0" value="${sal}"></label>
+   <label>Rate per trip (Rs)<input id="l-rate" type="number" min="0" value="${rate}"></label>
+   <label>Started on<input id="l-from" type="date" value="${x.from||''}" max="${T}"></label>
+   <button class="btn" type="submit">${l?'Save changes':'Add labour'}</button><button class="btn ghost" type="button" data-act="labcancel">Close</button>
+   <p class="note" style="grid-column:1/-1;margin:0">Vehicle is only for drivers. Giving a vehicle to someone takes it off whoever had it before. For the bucket job, the rate is per trolley filled.${l?' Changing the name also changes it in all old trips, advances and salary records.':''}</p></form>`;
+}
+function labourView(){
+  const act=LAB.filter(working),gone=LAB.filter(l=>!working(l));
+  const vehTxt=l=>l.job==='Driver'?(l.veh||'Any vehicle'):l.job==='Own loader'?'Own loader':'Bucket';
+  const payTxt=l=>(l.sal?rs(S.salary[l.n])+'/month + ':'')+(S.tripRate[l.n]?rs(S.tripRate[l.n])+(l.job==='Bucket'?'/trolley':'/trip'):'trip rate not set');
+  document.getElementById('v-labour').innerHTML=`<div class="panel" style="margin-bottom:12px"><div class="row" style="margin:0"><h2 style="margin:0">Working labour (${act.length})</h2>${labAdd||labEdit?'':'<button class="btn" data-act="labadd">+ New labour</button>'}</div>
+   ${labMsg?`<p class="note" style="color:var(--acc)"><b>${esc(labMsg)}</b></p>`:''}
+   ${labAdd?labForm(null):''}
+   <div class="scroll"><table><tbody>
+   ${act.map(l=>`<tr><td><b style="font-size:17px">${esc(l.n)}</b><br><small style="color:var(--mute)">${JOBS[l.job].split(' (')[0]}${l.job==='Driver'?' · '+esc(vehTxt(l)):''}${l.from?' · since '+nice(l.from):''}</small><br><small class="num">${payTxt(l)}</small></td>
+    <td class="r" style="white-space:nowrap;vertical-align:middle"><button class="btn ghost" style="min-height:36px;padding:0 10px" data-act="labedit" data-n="${esc(l.n)}">Edit</button> <button class="btn ghost" style="min-height:36px;padding:0 10px;color:var(--bad)" data-act="lableft" data-n="${esc(l.n)}">Left</button></td></tr>
+    ${labEdit===l.n?`<tr><td colspan="2">${labForm(l)}</td></tr>`:''}
+    ${labLeft===l.n?`<tr><td colspan="2"><div class="dform"><label>Last day of work<input type="date" id="l-left" value="${T}" max="${T}"></label><button class="btn" data-act="lableftok" data-n="${esc(l.n)}" style="background:var(--bad)">${esc(l.n)} has left</button><button class="btn ghost" data-act="labcancel">Cancel</button><p class="note" style="grid-column:1/-1;margin:0">He comes off the driver lists now. His trips up to his last day still count in that week. His old trips, advances and salary stay in the record. If he still owes advance, he stays on the Salary tab until it is cut or returned.</p></div></td></tr>`:''}`).join('')||'<tr><td colspan="2">No labour added</td></tr>'}
+   </tbody></table></div></div>
+   <div class="panel"><h2>Left</h2><div class="scroll"><table><tbody>
+   ${gone.map(l=>`<tr><td><b style="font-size:17px">${esc(l.n)}</b><br><small style="color:var(--mute)">${JOBS[l.job].split(' (')[0]} · ${l.from?nice(l.from)+' to ':'left '}${nice(l.left)}</small></td>
+    <td class="r" style="white-space:nowrap"><button class="btn ghost" style="min-height:36px;padding:0 10px" data-act="labback" data-n="${esc(l.n)}">Came back</button>${hasRec(l.n)?'':` <button class="btn ghost" style="min-height:36px;padding:0 10px;color:var(--bad)" data-act="labrm" data-n="${esc(l.n)}">Delete</button>`}</td></tr>`).join('')||'<tr><td colspan="2">Nobody has left</td></tr>'}
+   </tbody></table></div>
+   <p class="note">Labour who left keep all their old records. Came back puts them on the lists again from today. Delete only shows for someone with no records at all (e.g. added by mistake).</p></div>`;
+}
+let vehEdit=null,vehAdd=false,vehMsg='';
+const allOrders=()=>S.orders.concat((S.cancelled||[]).map(c=>c.o));
+const vehRec=n=>allOrders().some(o=>o.dels.some(d=>d.veh===n))||(S.extra||[]).some(x=>x.veh===n);
+function vehForm(v){
+  const x=v||{n:'',type:'Trolley',max:''},drv=v?VEH[v.n]:'',lock=v&&vehRec(v.n);
+  return `<form class="dform" id="vf" data-old="${esc(v?v.n:'')}" style="margin-top:10px">
+   <label>Vehicle name<input id="v-n" required value="${esc(x.n)}" autocomplete="off" placeholder="e.g. Massey Red"></label>
+   <label>Type<select id="v-type"${lock?' disabled':''}>${Object.entries(VTYPES).map(([k,t])=>`<option value="${k}"${k===x.type?' selected':''}>${t}</option>`).join('')}</select></label>
+   <label>Regular driver<select id="v-drv"><option value="">No fixed driver</option>${opts(LAB.filter(l=>working(l)&&l.job==='Driver').map(l=>l.n),drv)}</select></label>
+   <label>Most blocks in one trip<input id="v-max" type="number" min="1" value="${x.max||''}" placeholder="No limit"></label>
+   <button class="btn" type="submit">${v?'Save changes':'Add vehicle'}</button><button class="btn ghost" type="button" data-act="vehcancel">Close</button>
+   <p class="note" style="grid-column:1/-1;margin:0">The bucket labour is paid for filling tractor trolleys only. A driver has one regular vehicle, so choosing him here takes him off his old one.${v?' Changing the name also changes it in all old trips.':''}${lock?' The type is fixed because this vehicle already has trips.':''}</p></form>`;
+}
+function vehiclesView(){
+  const act=S.vehicles.filter(v=>!v.off),gone=S.vehicles.filter(v=>v.off),del=v=>vehRec(v.n)?'':` <button class="btn ghost" style="min-height:44px;padding:0 10px;color:var(--bad)" data-act="vehrm" data-n="${esc(v.n)}">Delete</button>`;
+  document.getElementById('v-vehicles').innerHTML=`<div class="panel" style="margin-bottom:12px"><div class="row" style="margin:0"><h2 style="margin:0">Vehicles in use (${act.length})</h2>${vehAdd||vehEdit?'':'<button class="btn" data-act="vehadd">+ New vehicle</button>'}</div>
+   ${vehMsg?`<p class="note" role="status" style="color:var(--acc)"><b>${esc(vehMsg)}</b></p>`:''}
+   ${vehAdd?vehForm(null):''}
+   <table><tbody>
+   ${act.map(v=>`<tr><td><b style="font-size:17px">${esc(v.n)}</b><br><small style="color:var(--mute)">${VTYPES[v.type]} · ${VEH[v.n]?esc(VEH[v.n]):'no fixed driver'}${v.max?' · '+v.max+' blocks a trip':''}</small></td>
+    <td class="r"><button class="btn ghost" style="min-height:44px;padding:0 10px" data-act="vehedit" data-n="${esc(v.n)}">Edit</button> <button class="btn ghost" style="min-height:44px;padding:0 10px" data-act="vehoff" data-n="${esc(v.n)}">Stop using</button></td></tr>
+    ${vehEdit===v.n?`<tr><td colspan="2">${vehForm(v)}</td></tr>`:''}`).join('')||'<tr><td colspan="2">No vehicles added</td></tr>'}
+   </tbody></table>
+   <p class="note">These show in the vehicle list when you log a delivery or add a trip. Labour with their own loader are added on the Labour tab.</p></div>
+   ${gone.length?`<div class="panel"><h2>Not in use</h2><table><tbody>${gone.map(v=>`<tr><td><b style="font-size:17px">${esc(v.n)}</b><br><small style="color:var(--mute)">${VTYPES[v.type]} · stopped ${nice(v.off)}</small></td><td class="r"><button class="btn ghost" style="min-height:44px;padding:0 10px" data-act="vehback" data-n="${esc(v.n)}">Use again</button>${del(v)}</td></tr>`).join('')}</tbody></table><p class="note">Old trips stay in the record. Delete only shows for a vehicle with no trips.</p></div>`:''}`;
+}
+function labRename(a,b){
+  S.orders.forEach(o=>o.dels.forEach(d=>{if(d.drv===a)d.drv=b}));(S.extra||[]).forEach(x=>{if(x.drv===a)x.drv=b});
+  S.cash.forEach(c=>{if(['Advance','Salary','Trip pay'].includes(c.cat)){if(c.name===a)c.name=b;else if(c.name.startsWith(a+' ('))c.name=b+c.name.slice(a.length)}});
+  [S.tripRate,S.salary].forEach(m=>{if(m&&a in m){m[b]=m[a];delete m[a]}});
+  [S.cuts,S.cutPlan].forEach(m=>{if(!m)return;Object.keys(m).forEach(k=>{if(k.endsWith('|'+a)){m[k.slice(0,-a.length)+b]=m[k];delete m[k]}})});
+}
+function ratesView(){
+  const cols=['Half Trolley','Full Trolley','Half Loader','Full Loader','Bag','Piece'];
+  document.getElementById('v-rates').innerHTML=`<div class="panel"><h2>Rate list</h2><div class="scroll"><table>
+   <thead><tr><th>Material</th>${cols.map(c=>`<th class="r">${c}</th>`).join('')}</tr></thead><tbody>
+   ${MATS.map(m=>`<tr><td><b>${m}</b></td>${cols.map(c=>`<td class="r"><input type="number" min="0" data-rm="${m}" data-rl="${c}" value="${rateOf(m,c)}" placeholder="–" aria-label="${m} ${c}"></td>`).join('')}</tr>`).join('')}
+   </tbody></table></div><p class="note">Rates from your rate list. Cement rate changes day to day, so update it here when it changes. New orders take their rate from here, and you can change it on any order. Half trolley and half loader are half the full rate. Half n half takes half of each material's full trolley or full loader rate. You can change any rate on an order.</p></div>`;
+}
+/* ---------- Bills (Urdu) ---------- */
+const URM={'Bareek rait':'باریک ریت','Moti rait':'موٹی ریت','Crush':'کرش','Mitti':'مٹی','Malba':'ملبہ','Pain':'پین','Bestway cement':'بیسٹ وے سیمنٹ','Cherat cement':'چراٹ سیمنٹ'};
+const URL2={'Half Trolley':'آدھی ٹرالی','Full Trolley':'پوری ٹرالی','Half Loader':'آدھا لوڈر','Full Loader':'پورا لوڈر','Half n Half Trolley':'ہاف اینڈ ہاف ٹرالی','Half n Half Loader':'ہاف اینڈ ہاف لوڈر','Bag':'بوری','Piece':'عدد'};
+const urM=m=>URM[m]||(String(m).startsWith('Block ')?'بلاک '+m.slice(6):m);
+const dmy=s=>String(s).split('-').reverse().join('-');
+const n0=n=>Math.round(Number(n)||0).toLocaleString('en-US');
+const itemUr=o=>{if(String(o.load).startsWith('Half n Half')&&o.mat2)return 'آدھی '+urM(o.mat)+' آدھی '+urM(o.mat2)+' · '+(o.load.endsWith('Loader')?'لوڈر':'ٹرالی');return urM(o.mat)+(o.mat2?' + '+urM(o.mat2):'')+' · '+(URL2[o.load]||o.load)};
+function orderRows(o,withDate){const p=withDate?dmy(o.date)+' · ':'';const r=[{d:p+itemUr(o),q:o.qty,r:o.rate,a:o.qty*o.rate}];if(Number(o.kar))r.push({d:p+'کرایہ',q:'',r:'',a:Number(o.kar)});const rt=retd(o);if(rt)r.push({d:p+'واپس بوریاں',q:rt,r:o.rate,a:-rt*o.rate});return r}
+const rsum=r=>r.reduce((s,x)=>s+Number(x.a),0);
+const balOf=n=>(khata().find(r=>r.name===n)||{bal:0}).bal;
+function billOrder(o){const rows=orderRows(o);const t=[['کل رقم',rsum(rows),1]];if(o.pay==='Khata')t.push(['کھاتہ میں کل بقایا',balOf(o.name)]);return {kind:'بل',no:o.id,name:o.name,date:o.date,rows,tot:t,pay:o.pay==='Cash'?'نقد':'کھاتہ',file:'Bill '+o.id+' '+o.name}}
+function billDay(name,date){const os=S.orders.filter(o=>o.name===name&&o.date===date);const rw=a=>[].concat(...a.map(o=>orderRows(o)));const rows=rw(os),ks=os.filter(o=>o.pay==='Khata'),cs=os.filter(o=>o.pay==='Cash'),t=[];
+  if(ks.length&&cs.length)t.push(['نقد',rsum(rw(cs))],['کھاتہ',rsum(rw(ks))]);t.push(['کل رقم',rsum(rows),1]);if(ks.length)t.push(['کھاتہ میں کل بقایا',balOf(name)]);
+  return {kind:'بل',no:'',name,date,rows,tot:t,pay:!ks.length?'نقد':!cs.length?'کھاتہ':'نقد + کھاتہ',file:'Bill '+name+' '+date}}
+function billKhata(name){const it=[];S.orders.filter(o=>o.name===name&&o.pay==='Khata').forEach(o=>orderRows(o,true).forEach(r=>it.push({...r,k:o.date})));
+  S.cash.filter(c=>(c.cat==='Khata'||c.cat==='Bought for customer')&&c.name===name).forEach(c=>it.push({d:dmy(c.date)+' · '+(c.what||'خریداری'),q:'',r:'',a:Number(c.amt),k:c.date}));
+  it.sort((a,b)=>a.k.localeCompare(b.k));
+  const pays=S.cash.filter(c=>c.cat==='Khata payment'&&c.name===name).sort((a,b)=>a.date.localeCompare(b.date)).map(c=>({d:dmy(c.date)+' · وصولی',q:'',r:'',a:-Number(c.amt)}));
+  const tk=rsum(it),pd=-rsum(pays);
+  return {kind:'کھاتہ اسٹیٹمنٹ',no:'',name,date:T,rows:it.concat(pays),tot:[['کل رقم',tk],['کل وصولی',pd],['بقایا',tk-pd,1]],pay:'',file:'Khata '+name+' '+T}}
+let btype=0;
+function paidify(b){const big=(b.tot.find(r=>r[2])||b.tot[b.tot.length-1])[1];let tot;if(b.kind==='کھاتہ اسٹیٹمنٹ'){const tk=b.tot[0][1];tot=[['کل رقم',tk],['کل وصولی',tk],['بقایا',0,1]]}else{tot=b.tot.filter(r=>r[2]||r[0]==='نقد'||r[0]==='کھاتہ').concat([['وصول شدہ',big],['بقایا',0]])}return {...b,kind:b.kind==='بل'?'رسید':b.kind,tot,pay:b.pay?'ادا شدہ':'',paid:1}}
+const BLUE='#2f3a9c',FN='"Noto Nastaliq Urdu",serif',FB='"Noto Naskh Arabic","Noto Nastaliq Urdu",serif';
+let SS={on:true,sign:'',stamp:'none'};try{Object.assign(SS,JSON.parse(localStorage.getItem('bbm-ss'))||{})}catch(e){}
+if(SS.stamp==='auto')SS.stamp='none';
+const ssSave=()=>{try{localStorage.setItem('bbm-ss',JSON.stringify(SS))}catch(e){document.getElementById('billmsg').textContent='Could not keep the picture on this phone. Try a smaller picture.'}};
+const IMC={};const loadImg=src=>IMC[src]||(IMC[src]=new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>{delete IMC[src];rej()};i.src=src}));
+function trimC(c){const x=c.getContext('2d'),w=c.width,h=c.height,d=x.getImageData(0,0,w,h).data;let a=w,b=h,r=-1,t=-1;for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++)if(d[(yy*w+xx)*4+3]>12){if(xx<a)a=xx;if(xx>r)r=xx;if(yy<b)b=yy;if(yy>t)t=yy}if(r<0)return null;const m=6;a=Math.max(0,a-m);b=Math.max(0,b-m);r=Math.min(w-1,r+m);t=Math.min(h-1,t+m);const o=document.createElement('canvas');o.width=r-a+1;o.height=t-b+1;o.getContext('2d').drawImage(c,a,b,o.width,o.height,0,0,o.width,o.height);return o}
+async function cleanPhoto(file){const u=URL.createObjectURL(file);try{const im=await loadImg(u);const s=Math.min(1,900/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);const id=x.getImageData(0,0,c.width,c.height),d=id.data,L=[];for(let i=0;i<d.length;i+=16)L.push(d[i]*.3+d[i+1]*.59+d[i+2]*.11);L.sort((p,q)=>p-q);const bg=L[Math.floor(L.length*0.7)]||255,hi=bg*0.85,lo=bg*0.6;for(let i=0;i<d.length;i+=4){const l=d[i]*.3+d[i+1]*.59+d[i+2]*.11;if(l>=hi)d[i+3]=0;else if(l>lo)d[i+3]=Math.round(d[i+3]*(hi-l)/(hi-lo))}x.putImageData(id,0,0);const o=trimC(c);return o?o.toDataURL('image/png'):''}finally{URL.revokeObjectURL(u);delete IMC[u]}}
+function stampAuto(x,cx,cy,w){const h=w*0.62,col='rgba(28,62,170,0.88)';x.save();x.translate(cx,cy);x.rotate(-0.1);x.strokeStyle=col;x.fillStyle=col;const box=(X,Y,ww,hh,r)=>{x.beginPath();if(x.roundRect)x.roundRect(X,Y,ww,hh,r);else x.rect(X,Y,ww,hh);x.stroke()};x.lineWidth=Math.max(2,w*0.014);box(-w/2,-h/2,w,h,w*0.06);x.lineWidth=Math.max(1,w*0.006);box(-w/2+w*0.03,-h/2+w*0.03,w-w*0.06,h-w*0.06,w*0.04);x.textAlign='center';x.textBaseline='alphabetic';x.direction='rtl';x.font='700 '+Math.round(w*0.095)+'px '+FN;x.fillText('بیسٹ بلڈنگ میٹیریل',0,-h*0.04,w*0.86);x.font='700 '+Math.round(w*0.07)+'px '+FN;x.fillText('شینکہ',0,h*0.2);x.direction='ltr';x.font='700 '+Math.round(w*0.06)+'px Inter,Arial,sans-serif';x.fillText('0307-9129221',0,h*0.39);x.restore()}
+function ssUI(){const st=String(SS.stamp).startsWith('data:')?'up':'none';document.getElementById('ssbar').innerHTML=`<label class="chk"><input type="checkbox" id="ss-on"${SS.on?' checked':''}> Sign &amp; stamp on bill</label>${SS.on?`<button class="btn ghost" data-act="ssign">✍ ${SS.sign?'Sign again':'Draw sign'}</button><label class="btn ghost">Sign photo<input type="file" accept="image/*" id="ss-signf"></label>${SS.sign?'<button class="btn ghost" data-act="ssrm">Remove sign</button>':''}<span class="seg" role="group" aria-label="Stamp"><label aria-pressed="${st==='up'}">My stamp photo<input type="file" accept="image/*" id="ss-stampf"></label><button type="button" data-act="sstamp" data-v="none" aria-pressed="${st==='none'}">No stamp</button></span>`:''}`}
+let spDraw=false,spLast=null;
+function spClear(){const c=document.getElementById('sp-c');c.getContext('2d').clearRect(0,0,c.width,c.height)}
+function spOpen(){spClear();document.getElementById('signpad').classList.remove('hidden')}
+{const c=document.getElementById('sp-c'),x=c.getContext('2d');const pt=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+ const seg=(p,q)=>{x.strokeStyle='#14206b';x.lineWidth=7;x.lineCap='round';x.lineJoin='round';x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(q[0],q[1]);x.stroke()};
+ c.addEventListener('pointerdown',e=>{e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch(_){}spDraw=true;spLast=pt(e);seg(spLast,[spLast[0]+0.1,spLast[1]])});
+ c.addEventListener('pointermove',e=>{if(!spDraw)return;e.preventDefault();const p=pt(e);seg(spLast,p);spLast=p});
+ const end=()=>{spDraw=false};c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);}
+async function drawBill(b,narrow){
+  if(btype)b=paidify(b);
+  try{await Promise.all([document.fonts.load('700 40px '+FN,'بیسٹ'),document.fonts.load('400 20px '+FB,'نام'),document.fonts.load('700 20px '+FB,'نام'),document.fonts.load('700 20px Inter','0')])}catch(e){}
+  let sgImg=null,stImg=null;if(SS.on){try{if(SS.sign)sgImg=await loadImg(SS.sign)}catch(e){}try{if(SS.stamp&&String(SS.stamp).startsWith('data:'))stImg=await loadImg(SS.stamp)}catch(e){}}
+  const stAuto=false,ss=true;
+  const W=narrow?576:1240,P=narrow?18:60,f=narrow?23:30,bw=W-2*P;
+  const c=document.createElement('canvas'),x=c.getContext('2d');
+  const run=draw=>{
+    let y=P;
+    const tx=(s,X,Y,font,col,al,dir)=>{x.font=font;x.direction=dir||'rtl';x.textAlign=al||'right';x.textBaseline='alphabetic';if(draw){x.fillStyle=col||'#111';x.fillText(String(s),X,Y)}return x.measureText(String(s)).width};
+    const wrap=(s,font,mw)=>{x.font=font;x.direction='rtl';const L=[];let cur='';String(s).split(' ').forEach(w=>{const t=cur?cur+' '+w:w;if(x.measureText(t).width>mw&&cur){L.push(cur);cur=w}else cur=t});if(cur)L.push(cur);return L};
+    const rr=(X,Y,w,h,r,fill,stroke)=>{if(!draw)return;x.beginPath();if(x.roundRect)x.roundRect(X,Y,w,h,r);else x.rect(X,Y,w,h);if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=2;x.stroke()}};
+    const hl=(Y,col,lw)=>{if(!draw)return;x.strokeStyle=col;x.lineWidth=lw||1;x.beginPath();x.moveTo(P,Y);x.lineTo(W-P,Y);x.stroke()};
+    if(draw){x.fillStyle='#fff';x.fillRect(0,0,W,c.height)}
+    const tf=narrow?46:96;
+    y+=tf*1.3;tx('بیسٹ بلڈنگ میٹیریل',W/2,y,'700 '+tf+'px '+FN,BLUE,'center');
+    y+=f*1.9;tx('شینکہ',W/2,y,'700 '+f+'px '+FN,BLUE,'center');
+    y+=f*1.4;
+    const sz=narrow?20:28,sf='400 '+sz+'px '+FB,lh=sz*1.9,pi=narrow?12:24;
+    const lines=wrap('ہمارے ہاں ہر سائز کے بلاک، کرش، ریت، اینٹ، پین کرش باریت دستیاب ہے نیز برائے ڈیلیوری ڈمپر اور ٹرالی بھی دستیاب ہے',sf,bw-2*pi);
+    const bh=lines.length*lh+pi;rr(P,y,bw,bh,12,null,BLUE);
+    lines.forEach((l,i)=>tx(l,W/2,y+pi/2+lh*(i+0.7),sf,'#1c2366','center'));
+    y+=bh+(narrow?14:24);
+    const pf='700 '+(narrow?24:36)+'px Inter,Arial,sans-serif',ph='0307-9129221 / 0316-5047457';x.font=pf;
+    const pw=Math.min(bw,x.measureText(ph).width+(narrow?24:64)),phh=narrow?40:60;
+    rr((W-pw)/2,y,pw,phh,phh/2,BLUE);tx(ph,W/2,y+phh*0.68,pf,'#fff','center','ltr');
+    y+=phh+(narrow?10:20);
+    const bf='700 '+f+'px '+FB,nf='400 '+f+'px '+FB,rl=f*1.75;
+    y+=rl;tx(b.kind+(b.no?' نمبر '+b.no:''),W-P,y,bf,BLUE);tx('تاریخ: '+dmy(b.date),P,y,nf,'#111','left');
+    y+=rl;tx('نام: '+b.name,W-P,y,bf,'#111');if(b.pay)tx('ادائیگی: '+b.pay,P,y,nf,'#111','left');
+    y+=f*0.8;hl(y,BLUE,2);
+    const cw=narrow?[0.42,0.14,0.2,0.24]:[0.5,0.13,0.17,0.2],xs=[];let cx=W-P;cw.forEach(p=>{xs.push(cx);cx-=p*bw});
+    const ctr=i=>xs[i]-cw[i]*bw/2,amX=xs[3]-(narrow?4:10)-0,amR=P+cw[3]*bw-(narrow?2:6);
+    y+=rl;tx('تفصیل',xs[0],y,bf,BLUE);tx('تعداد',ctr(1),y,bf,BLUE,'center');tx('ریٹ',ctr(2),y,bf,BLUE,'center');tx('رقم',amR,y,bf,BLUE,'right');
+    y+=f*0.7;hl(y,BLUE,1.5);
+    const nfL='400 '+f+'px Inter,Arial,sans-serif';
+    b.rows.forEach(r=>{const ls=wrap(r.d,nf,cw[0]*bw-(narrow?8:16));const y0=y;
+      ls.forEach((l,i)=>tx(l,xs[0],y0+rl*(i+1)-f*0.2,nf,'#111'));
+      const by=y0+rl-f*0.2;
+      if(r.q!=='')tx(n0(r.q),ctr(1),by,nfL,'#111','center','ltr');
+      if(r.r!=='')tx(n0(r.r),ctr(2),by,nfL,'#111','center','ltr');
+      tx((r.a<0?'−':'')+n0(Math.abs(r.a)),amR,by,nfL,r.a<0?'#b3261e':'#111','right','ltr');
+      y=y0+rl*ls.length+f*0.45;hl(y,'#c9cde6',1)});
+    y+=f*0.4;const yS=y;
+    b.tot.forEach(([lab,v,big])=>{y+=rl*(big?1.15:1);const lf=big?'700 '+Math.round(f*1.15)+'px '+FB:nf,vf=(big?'700 ':'600 ')+Math.round(big?f*1.15:f)+'px Inter,Arial,sans-serif';
+      tx(lab,xs[1],y,lf,big?BLUE:'#111');tx(n0(v),amR,y,vf,big?BLUE:'#111','right','ltr')});
+    y+=f*0.8;hl(y,BLUE,2);
+    if(b.paid&&draw){const pf=narrow?36:68,cx=xs[0]-cw[0]*bw/2,cy=(yS+y)/2,G='#1f8a4c';x.save();x.translate(cx,cy);x.rotate(-0.12);x.globalAlpha=0.9;x.font='700 '+pf+'px '+FN;x.direction='rtl';x.textAlign='center';x.textBaseline='alphabetic';const tw=x.measureText('ادا شدہ').width,bwd=tw+pf*1.2,bh=pf*2.2;x.strokeStyle=G;x.fillStyle=G;x.lineWidth=narrow?3:5;x.beginPath();if(x.roundRect)x.roundRect(-bwd/2,-bh/2,bwd,bh,pf*0.2);else x.rect(-bwd/2,-bh/2,bwd,bh);x.stroke();x.fillText('ادا شدہ',0,pf*0.25);x.font='800 '+Math.round(pf*0.36)+'px Inter,Arial,sans-serif';x.direction='ltr';x.fillText('PAID',0,pf*0.85);x.restore()}
+    const fh=ss?(narrow?120:210):0;
+    y+=rl*2.2+fh;const lw=tx('دستخط: ______________',W-P,y,nf,'#111');x.font=nf;const lb=x.measureText('دستخط: ').width;tx('شکریہ',P,y,bf,BLUE,'left');
+    if(draw&&ss){const scx=P+bw*(narrow?0.3:0.34),scy=y-fh*0.45-f*0.2;
+      if(stImg){const sw=narrow?180:320,sh=sw*0.75,k=Math.min(sw/stImg.width,sh/stImg.height),iw=stImg.width*k,ih=stImg.height*k;x.save();x.globalAlpha=0.92;x.drawImage(stImg,scx-iw/2,scy-ih/2,iw,ih);x.restore()}
+      else if(stAuto)stampAuto(x,scx,scy,narrow?190:330);
+      if(sgImg){const bx=Math.max(lw-lb,bw*0.3),bh=fh+f*0.6,k=Math.min(bx/sgImg.width,bh/sgImg.height),iw=sgImg.width*k,ih=sgImg.height*k,right=W-P-lb;x.drawImage(sgImg,right-bx/2-iw/2,y-f*0.25-ih,iw,ih)}}
+    return y+P;
+  };
+  c.width=W;c.height=Math.ceil(run(false));run(true);return c;
+}
+let bill=null,bnarrow=false,bcan=null;
+async function paintBill(){if(!bill)return;const box=document.getElementById('billbox');box.classList.toggle('narrow',bnarrow);
+  document.querySelectorAll('[data-act=billsz]').forEach(x=>x.setAttribute('aria-pressed',String((x.dataset.n==='1')===bnarrow)));
+  document.querySelectorAll('[data-act=btype]').forEach(x=>x.setAttribute('aria-pressed',String(Number(x.dataset.n)===btype)));
+  bcan=await drawBill(bill,bnarrow);box.replaceChildren(bcan)}
+function showBill(b){bill=b;document.getElementById('billov').classList.remove('hidden');document.body.style.overflow='hidden';document.getElementById('billmsg').textContent='Download it, then send it on WhatsApp or print it. Receipt slip is sized for a small 80 mm receipt printer.';btype=0;ssUI();paintBill()}
+function hideBill(){bill=null;document.getElementById('billov').classList.add('hidden');document.body.style.overflow=''}
+const loadPdf=()=>window.jspdf?Promise.resolve():new Promise((res,rej)=>{const s=document.createElement('script');s.src='jspdf.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
+async function dlBill(fmt){const msg=document.getElementById('billmsg');if(!bcan)return;
+  const base=((btype?'Paid ':'')+bill.file+(bnarrow?' slip':'')).replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'Bill';
+  try{let data;
+    if(fmt==='pdf'){msg.textContent='Making the PDF…';await loadPdf();const {jsPDF}=window.jspdf;const wmm=bnarrow?80:148,hmm=wmm*bcan.height/bcan.width;const doc=new jsPDF({unit:'mm',format:[wmm,hmm],orientation:hmm>=wmm?'p':'l'});doc.addImage(bcan.toDataURL('image/jpeg',0.92),'JPEG',0,0,wmm,hmm);data=doc.output('blob')}
+    else data=await new Promise(r=>bcan.toBlob(r,'image/png'));
+    {const u=URL.createObjectURL(data),l=document.createElement('a');l.href=u;l.download=base+'.'+fmt;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}msg.textContent='Saved. Now send it on WhatsApp or print it.'}
+  catch(e){msg.textContent='Could not make the file. Check the internet and try again.'}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&bill)hideBill()});
+function render(){BBM.clean();try{_render()}finally{applyRole()}}
+function _render(){syncLab();kpis();tabs();({orders,khata:khataView,cash:cashView,trips:tripsView,stock:stockView,supp:suppView,salary:salaryView,labour:labourView,vehicles:vehiclesView,rates:ratesView})[view]()}
+
+
+var ROLE='checking';
+var MGR_NEVER=['xdel','tdel','sdel','spdel','retdel','ocancel','orestore','labrm','vehrm','salundo','wkunpay','reset','import'];
+var isMgr=()=>ROLE!=='owner';
+var ordLocked=o=>!!o&&(delivered(o)>0||o.date<T);
+var tripLocked=(o,i)=>{const t=o&&o.dels[i];return !!t&&t.date<T};
+function roleBlock(a,b){if(!isMgr())return null;
+  if(MGR_NEVER.includes(a))return 'Only the owner can delete, cancel or undo entries.';
+  if(['oedit','esave','togpay'].includes(a)){const o=S.orders.find(x=>x.id===Number(b.dataset.id));if(o&&delivered(o)>0)return 'This order has been delivered. Only the owner can change it now.';if(ordLocked(o))return 'This is an old entry. Only the owner can change it.'}
+  if(a==='tedit'||a==='tsave'){const o=S.orders.find(x=>x.id===Number(b.dataset.id));if(tripLocked(o,Number(b.dataset.i)))return 'This is an old trip. Only the owner can change it.'}
+  return null}
+var roleTT=null;function roleToast(t){const el=document.getElementById('roletoast');if(!el)return;el.textContent=t;el.style.display='block';clearTimeout(roleTT);roleTT=setTimeout(()=>{el.style.display='none'},3500)}
+function applyRole(){const bd=document.getElementById('rolebadge');if(bd)bd.textContent=ROLE==='owner'?'Owner':ROLE==='manager'?'Manager':'Checking login…';
+  if(!isMgr()){document.querySelectorAll('[data-act=reset],[data-act=import]').forEach(el=>{el.style.display=''});return}
+  document.querySelectorAll('[data-act]').forEach(el=>{const a=el.dataset.act;let hide=MGR_NEVER.includes(a);
+    if(!hide&&(a==='oedit'||a==='togpay'))hide=ordLocked(S.orders.find(x=>x.id===Number(el.dataset.id)));
+    if(!hide&&a==='tedit')hide=tripLocked(S.orders.find(x=>x.id===Number(el.dataset.id)),Number(el.dataset.i));
+    if(hide)el.style.display='none'})}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+  {const m=roleBlock(a,b);if(m){e.preventDefault();roleToast(m);return}}
+  if(a==='bill'){const o=S.orders.find(x=>x.id===Number(b.dataset.id));if(o)showBill(billOrder(o));return}
+  if(a==='billday'){const o=S.orders.find(x=>x.id===Number(b.dataset.id));if(o)showBill(billDay(o.name,o.date));return}
+  if(a==='billk'){if(kname)showBill(billKhata(kname));return}
+  if(a==='billx'){hideBill();return}
+  if(a==='billsz'){bnarrow=b.dataset.n==='1';paintBill();return}
+  if(a==='billdl'){dlBill(b.dataset.f);return}
+  if(a==='btype'){btype=Number(b.dataset.n);paintBill();return}
+  if(a==='ssign'){spOpen();return}
+  if(a==='ssclr'){spClear();return}
+  if(a==='sscancel'){document.getElementById('signpad').classList.add('hidden');return}
+  if(a==='sssave'){const o=trimC(document.getElementById('sp-c'));if(o){SS.sign=o.toDataURL('image/png');ssSave()}document.getElementById('signpad').classList.add('hidden');ssUI();paintBill();return}
+  if(a==='ssrm'){SS.sign='';ssSave();ssUI();paintBill();return}
+  if(a==='sstamp'){SS.stamp=b.dataset.v;ssSave();ssUI();paintBill();return}
+  if(a==='labadd'){labAdd=true;labEdit=null;labLeft=null;labMsg='';render();return}
+  if(a==='labedit'){labEdit=b.dataset.n;labAdd=false;labLeft=null;labMsg='';render();return}
+  if(a==='lableft'){labLeft=b.dataset.n;labEdit=null;labAdd=false;labMsg='';render();return}
+  if(a==='labcancel'){labLeft=labEdit=null;labAdd=false;labMsg='';render();return}
+  if(a==='lableftok'){const l=labOf(b.dataset.n);if(l){const d=document.getElementById('l-left').value||T;l.left=d<(l.from||'')?l.from:d;l.veh='';labLeft=null;labMsg=l.n+' marked as left on '+nice(l.left)+'.';save();render()}return}
+  if(a==='labback'){const l=labOf(b.dataset.n);if(l){if(l.job==='Bucket'&&LAB.some(x=>x!==l&&x.job==='Bucket'&&working(x))){labMsg='Someone else is on the bucket now. Mark him left first, or change his job.';render();return}l.left='';l.from=T;labMsg=l.n+' is back from today. Give him a vehicle with Edit if he drives one.';save();render()}return}
+  if(a==='labrm'){const n=b.dataset.n;if(!hasRec(n)){S.labour=S.labour.filter(l=>l.n!==n);delete S.tripRate[n];delete S.salary[n];labMsg=n+' deleted.';save();render()}return}
+  if(a==='vehadd'){vehAdd=true;vehEdit=null;vehMsg='';render();return}
+  if(a==='vehedit'){vehEdit=b.dataset.n;vehAdd=false;vehMsg='';render();return}
+  if(a==='vehcancel'){vehEdit=null;vehAdd=false;vehMsg='';render();return}
+  if(a==='vehoff'){const v=vehOf(b.dataset.n);if(v){v.off=T;LAB.forEach(l=>{if(l.veh===v.n)l.veh=''});vehEdit=null;vehMsg=v.n+' is off the vehicle lists. Its old trips are kept.';save();render()}return}
+  if(a==='vehback'){const v=vehOf(b.dataset.n);if(v){v.off='';vehMsg=v.n+' is back in use. Give it a driver with Edit.';save();render()}return}
+  if(a==='vehrm'){const n=b.dataset.n;if(!vehRec(n)){S.vehicles=S.vehicles.filter(v=>v.n!==n);vehMsg=n+' deleted.';save();render()}return}
+  if(a==='tab'){view=b.dataset.v;try{localStorage.setItem('bbm-view',view)}catch(_){}render();window.scrollTo({top:0})}
+  if(a==='filter'){filter=b.dataset.f;render()}
+  if(a==='day'){const n=Number(b.dataset.n);day=n===0?T:shift(day,n);if(day>T)day=T;openId=null;render()}
+  if(a==='goday'){day=b.dataset.d;openId=null;render();window.scrollTo({top:0,behavior:'smooth'})}
+  if(a==='pay'){payMode=b.dataset.p;document.querySelectorAll('[data-act=pay]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.p===payMode))}
+  if(a==='opendel'){openId=Number(b.dataset.id);retId=null;render()}
+  if(a==='openret'){retId=Number(b.dataset.id);openId=null;render()}
+  if(a==='cancelret'){retId=null;render()}
+  if(a==='oedit'){editId=Number(b.dataset.id);openId=null;retId=null;tEdit=null;render()}
+  if(a==='ecancel'){editId=null;render()}
+  if(a==='esave'){const o=S.orders.find(x=>x.id===Number(b.dataset.id));if(o){const g=id=>document.getElementById(id).value.trim();const old=o.qty*o.rate+Number(o.kar||0),oldName=o.name;const ld=g('e-load'),hh=ld.startsWith('Half n Half');
+    o.name=g('e-name')||o.name;o.mat=g('e-mat');o.load=ld;o.mat2=hh?g('e-mat2'):'';o.qty=Math.max(1,delivered(o),Math.floor(Number(g('e-qty'))||1));o.rate=Number(g('e-rate'))||0;o.kar=Math.max(0,Number(g('e-kar'))||0);o.notes=g('e-notes');
+    if(o.pay==='Cash'){const k=S.cash.findIndex(c=>c.cat==='Cash sale'&&c.name===oldName&&c.date===o.date&&Number(c.amt)===old);if(k>=0){S.cash[k].amt=o.qty*o.rate+o.kar;S.cash[k].name=o.name}}
+    editId=null;save();render()}}
+  if(a==='ocancel'){const o=S.orders.find(x=>x.id===Number(b.dataset.id));if(!o)return;
+    if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=o.dels.length?'Tap again: cancel it and its '+o.dels.length+' trip'+(o.dels.length>1?'s':''):'Tap again to cancel';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent='Cancel order'}},5000);return}
+    const amt=o.qty*o.rate+Number(o.kar||0),moved=[];
+    if(o.pay==='Cash'){const k=S.cash.findIndex(c=>c.cat==='Cash sale'&&c.name===o.name&&c.date===o.date&&Number(c.amt)===amt);if(k>=0)moved.push(S.cash.splice(k,1)[0]);(o.rets||[]).forEach(r=>{const k2=S.cash.findIndex(c=>c.cat==='Cement return'&&c.date===r.date&&c.name===o.name+' · '+r.q+' '+o.mat+' bags');if(k2>=0)moved.push(S.cash.splice(k2,1)[0])})}
+    S.orders=S.orders.filter(x=>x!==o);(S.cancelled||(S.cancelled=[])).push({o,on:T,cash:moved});
+    if(editId===o.id)editId=null;if(openId===o.id)openId=null;save();render()}
+  if(a==='orestore'){const i=Number(b.dataset.i),c=S.cancelled&&S.cancelled[i];if(c){S.orders.push(c.o);(c.cash||[]).forEach(x=>S.cash.push(x));S.cancelled.splice(i,1);save();render()}}
+  if(a==='tedit'){const k=b.dataset.id+'|'+b.dataset.i;tEdit=tEdit===k?null:k;openId=null;editId=null;render()}
+  if(a==='tclose'){tEdit=null;render()}
+  if(a==='tsave'||a==='tdel'){const o=S.orders.find(x=>x.id===Number(b.dataset.id)),i=Number(b.dataset.i),t=o&&o.dels[i];if(!t)return;
+    const linked=[];S.orders.forEach(x=>x.dels.forEach(d=>{if(d.ride===o.id&&d.date===t.date&&d.veh===t.veh&&d.drv===t.drv)linked.push({x,d})}));
+    if(a==='tdel'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to remove';return}o.dels.splice(i,1);linked.forEach(({x,d})=>{const j=x.dels.indexOf(d);if(j>=0)x.dels.splice(j,1)})}
+    else{const veh=document.getElementById('tv-'+o.id).value,drv=veh==='Self pickup'?'Customer':document.getElementById('td-'+o.id).value;t.veh=veh;t.drv=drv;linked.forEach(({d})=>{d.veh=veh;d.drv=drv})}
+    tEdit=null;save();render()}
+  if(a==='saveret'){const o=S.orders.find(x=>x.id===Number(b.dataset.id));if(o){const mx=delivered(o)-retd(o),q=Math.min(mx,Math.max(0,Math.floor(Number(document.getElementById('rq-'+o.id).value)||0)));if(q>0){(o.rets||(o.rets=[])).push({date:day,q});if(o.pay==='Cash')S.cash.push({date:day,type:'out',cat:'Cement return',name:o.name+' · '+q+' '+o.mat+' bags',amt:q*o.rate});retId=null;save();render()}}}
+  if(a==='retdel'){const o=S.orders.find(x=>x.id===Number(b.dataset.id)),i=Number(b.dataset.i),r=o&&o.rets&&o.rets[i];if(r){if(o.pay==='Cash'){const k=S.cash.findIndex(c=>c.cat==='Cement return'&&c.date===r.date&&c.name===o.name+' · '+r.q+' '+o.mat+' bags');if(k>=0)S.cash.splice(k,1)}o.rets.splice(i,1);save();render()}}
+  if(a==='savedel'){const id=Number(b.dataset.id),o=S.orders.find(x=>x.id===id);
+    const q=Math.max(1,Number(document.getElementById('dq-'+id).value)||1);
+    const veh=document.getElementById('dv-'+id).value,drv=veh==='Self pickup'?'Customer':document.getElementById('dd-'+id).value;
+    const wl=document.querySelector('[data-withl="'+id+'"]:checked');
+    if(wl){const lo=S.orders.find(y=>y.id===Number(wl.value)),n=o.qty-delivered(o);if(lo&&n>0){lo.dels.push({date:day,veh,drv,q:1,cem:n+' '+o.mat+' bags'});o.dels.push({date:day,veh,drv,q:n,ride:lo.id});openId=null;save();render();return}}
+    const dl={date:day,veh,drv,q:Math.min(q,o.qty-delivered(o))},cems=[];
+    document.querySelectorAll('[data-ride="'+id+'"]:checked').forEach(x=>{const c=S.orders.find(y=>y.id===Number(x.value));if(!c)return;const n=c.qty-delivered(c);if(n>0&&n<=5){c.dels.push({date:day,veh,drv,q:n,ride:id});cems.push(n+' '+c.mat+' bags')}});
+    if(cems.length)dl.cem=cems.join(', ');
+    const bm=blockMax(veh);if(bm&&o.load==='Piece'&&dl.q>bm){let left=dl.q,first=true;while(left>0){const n=Math.min(bm,left);o.dels.push(first?{...dl,q:n}:{date:day,veh,drv,q:n});first=false;left-=n}}
+    else o.dels.push(dl);
+    openId=null;save();render()}
+  if(a==='wk'){const n=Number(b.dataset.n);wk=n===0?weekStart:shift(wk,n);if(wk>weekStart)wk=weekStart;tday=wk===weekStart?T:wk;render()}
+  if(a==='gowk'){wk=b.dataset.w;tday=wk===weekStart?T:wk;render();window.scrollTo({top:0,behavior:'smooth'})}
+  if(a==='tday'){if(b.dataset.d)tday=b.dataset.d;else{const n=Number(b.dataset.n);tday=n===0?T:shift(tday,n)}if(tday>T)tday=T;wk=monOf(tday);render()}
+  if(a==='salpay'){const mon=T.slice(0,7),r=salRows(mon).find(x=>x.n===b.dataset.n);if(r){S.cuts[r.key]={cut:r.cut,net:r.net,date:T};S.cash.push({date:T,type:'out',cat:'Salary',name:r.n+' ('+monName(mon)+')',amt:r.net});delete S.cutPlan[r.key];save();render()}}
+  if(a==='salundo'){const k=b.dataset.k,p=S.cuts[k];if(p){const [mon,n]=k.split('|');const i=S.cash.findIndex(c=>c.cat==='Salary'&&c.name===n+' ('+monName(mon)+')'&&c.date===p.date);if(i>=0)S.cash.splice(i,1);S.cutPlan[k]=p.cut||'';delete S.cuts[k];save();render()}}
+  if(a==='cday'){const n=Number(b.dataset.n);cday=n===0?T:shift(cday,n);if(cday>T)cday=T;render()}
+  if(a==='gocday'){cday=b.dataset.d;render();window.scrollTo({top:0,behavior:'smooth'})}
+  if(a==='kname'){kname=b.dataset.n||null;render();window.scrollTo({top:0,behavior:'smooth'})}
+  if(a==='xdel'){S.extra.splice(Number(b.dataset.i),1);save();render()}
+  if(a==='wkpay'){if(!S.paidWeeks)S.paidWeeks={};const W=weekData(wk);const items=W.rows.filter(r=>r.pay>0).map(r=>({n:r.n,amt:r.pay}));
+    items.forEach(i=>S.cash.push({date:T,type:'out',cat:'Trip pay',name:i.n+' (week '+nice(wk)+')',amt:i.amt}));
+    S.paidWeeks[wk]={date:T,amt:W.pay,items};save();render()}
+  if(a==='wkunpay'){const p=S.paidWeeks[wk];if(p){p.items.forEach(i=>{const k=S.cash.findIndex(c=>c.date===p.date&&c.cat==='Trip pay'&&c.name===i.n+' (week '+nice(wk)+')'&&c.amt===i.amt);if(k>=0)S.cash.splice(k,1)});delete S.paidWeeks[wk];save();render()}}
+  if(a==='sdel'){const x=S.stock.ins[Number(b.dataset.i)];if(x){if(x.paid){const k=S.cash.findIndex(c=>c.cat==='Cement purchase'&&c.date===x.date&&c.amt===x.bags*x.rate);if(k>=0)S.cash.splice(k,1)}S.stock.ins.splice(Number(b.dataset.i),1);save();render()}}
+  if(a==='spdel'){const i=Number(b.dataset.i),p=S.stock.pays[i];if(p){const k=S.cash.findIndex(c=>c.cat==='Cement payment'&&c.date===p.date&&c.amt===p.amt&&c.name.startsWith(p.mat));if(k>=0)S.cash.splice(k,1);S.stock.pays.splice(i,1);save();render()}}
+  if(a==='selfpick'){const o=S.orders.find(x=>x.id===Number(b.dataset.id));const n=o?o.qty-delivered(o):0;if(n>0){o.dels.push({date:day,veh:'Self pickup',drv:'Customer',q:n});openId=null;save();render()}}
+  if(a==='togpay'){const o=S.orders.find(x=>x.id===Number(b.dataset.id));if(o){const amt=o.qty*o.rate+Number(o.kar||0);if(o.pay==='Cash'){const k=S.cash.findIndex(c=>c.cat==='Cash sale'&&c.name===o.name&&c.date===o.date&&Number(c.amt)===amt);if(k>=0)S.cash.splice(k,1);o.pay='Khata'}else{o.pay='Cash';S.cash.push({date:o.date,type:'in',cat:'Cash sale',name:o.name,amt})}save();render()}}
+  if(a==='logout'){BBM.logout();return}
+  if(a==='backup'){const u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='BBM backup '+T+'.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),60000);return}
+  if(a==='import'){document.getElementById('imp-f').click();return}
+  if(a==='reset'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete ALL data';b.style.color='var(--bad)';setTimeout(()=>{if(b.isConnected){b.dataset.sure='';b.textContent='Clear all data';b.style.color=''}},5000);return}S=sample();save();render()}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(['e-mat','e-load','e-mat2'].includes(t.id)){const g=id=>document.getElementById(id).value,hh=g('e-load').startsWith('Half n Half');document.querySelectorAll('.ehn').forEach(x=>x.classList.toggle('hidden',!hh));document.getElementById('e-rate').value=rateFor(g('e-mat'),g('e-load'),g('e-mat2'));return}
+  if(t.dataset.tv){const d=VEH[t.value];if(d)document.getElementById('td-'+t.dataset.tv).value=d;return}
+  if(t.id==='ss-on'){SS.on=t.checked;ssSave();ssUI();paintBill();return}
+  if(t.id==='ss-signf'||t.id==='ss-stampf'){const fl=t.files&&t.files[0],isSign=t.id==='ss-signf';if(fl){const m=document.getElementById('billmsg');m.textContent='Cleaning the picture…';cleanPhoto(fl).then(u=>{if(!u){m.textContent='Could not read that picture.';return}if(isSign)SS.sign=u;else SS.stamp=u;ssSave();ssUI();paintBill();m.textContent='Added. It will be on every bill you download.'}).catch(()=>{m.textContent='Could not read that picture. Try another one.'})}return}
+  if(['o-mat','o-load','o-mat2'].includes(t.id)){const g=id=>document.getElementById(id).value,hh=g('o-load').startsWith('Half n Half');
+    document.querySelectorAll('.hn').forEach(x=>x.classList.toggle('hidden',!hh));
+    document.getElementById('o-rate').value=rateFor(g('o-mat'),g('o-load'),g('o-mat2'))}
+  if(t.id==='o-pick'){const k=!!t.value;document.getElementById('o-newwrap').classList.toggle('hidden',k);if(k){payMode='Khata';document.querySelectorAll('[data-act=pay]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.p===payMode))}else document.getElementById('o-name').focus()}
+  if(t.dataset.sopen){S.stock.open[t.dataset.sopen]=Number(t.value)||0;save();render()}
+  if(['o-mat','o-load','o-mat2'].includes(t.id)){const st=document.getElementById('o-stock'),sd=stockData().find(x=>x.m===document.getElementById('o-mat').value);st.classList.toggle('hidden',!sd);if(sd)st.textContent=`${sd.m}: ${sd.have} bags in stock, ${sd.free} free after booked orders.`}
+  if(t.id==='c-day'&&t.value){cday=t.value>T?T:t.value;render()}
+  if(t.id==='k-name'){kname=t.value||null;render()}
+  if(t.id==='t-day'&&t.value){tday=t.value>T?T:t.value;wk=monOf(tday);render()}
+  if(t.dataset.xveh){const d=VEH[t.value];if(d)document.getElementById('x-drv').value=d}
+  if(t.id==='r-day'&&t.value){day=t.value>T?T:t.value;openId=null;render()}
+  if(t.dataset.veh){const d=VEH[t.value];if(d)document.getElementById('dd-'+t.dataset.veh).value=d}
+  if(t.dataset.trip){S.tripRate[t.dataset.trip]=t.value;save();render()}
+  if(t.dataset.cut){S.cutPlan[t.dataset.cut]=t.value;save();render()}
+  if(t.dataset.sal){S.salary[t.dataset.sal]=t.value;save();render()}
+  if(t.dataset.rm){(S.rates[t.dataset.rm]||(S.rates[t.dataset.rm]={}))[t.dataset.rl]=Number(t.value)||0;save()}
+  if(t.id==='c-type'){const c=document.getElementById('c-cat');c.innerHTML=opts(t.value==='in'?['Khata payment','Other wasool']:['Other kharch','Khata','Advance','Salary','Trip pay']);document.getElementById('c-namewrap').innerHTML=cName(c.value);document.getElementById('c-whatwrap').classList.add('hidden')}
+  if(t.id==='c-cat'){document.getElementById('c-namewrap').innerHTML=cName(t.value);document.getElementById('c-whatwrap').classList.toggle('hidden',t.value!=='Khata')}
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,v=id=>document.getElementById(id).value.trim();
+  if(f.id==='of'){const name=v('o-pick')||v('o-name');if(!name){document.getElementById('o-name').focus();return}const qty=Math.max(1,Number(v('o-qty'))||1),rate=Number(v('o-rate'))||0;
+    const hh=v('o-load').startsWith('Half n Half');
+    const kar=Math.max(0,Number(v('o-kar'))||0);
+    const no=BBM.billNo(S);if(!no){roleToast('Internet is needed to write more orders. Please try again in a moment.');return}
+    const o={id:no,date:day,name,mat:v('o-mat'),mat2:hh?v('o-mat2'):'',load:v('o-load'),qty,rate,kar,pay:payMode,notes:v('o-notes'),dels:[]};
+    S.orders.push(o);if(payMode==='Cash')S.cash.push({date:day,type:'in',cat:'Cash sale',name,amt:qty*rate+kar});filter='all';save();render()}
+  if(f.id==='sf'){stockData();const bags=Number(v('s-bags')),rate=Number(v('s-rate'))||0,date=v('s-date')||T,paid=document.getElementById('s-paid').checked&&rate>0;if(bags>0){S.stock.ins.push({date,mat:v('s-mat'),bags,rate,note:v('s-note'),paid});if(paid)S.cash.push({date,type:'out',cat:'Cement purchase',name:v('s-mat')+' '+bags+' bags',amt:bags*rate});save();render()}}
+  if(f.id==='spf'){const amt=Number(v('sp-amt')),date=v('sp-date')||T,m=v('sp-mat');if(amt>0){if(!S.stock.pays)S.stock.pays=[];S.stock.pays.push({date,mat:m,amt,note:v('sp-note')});S.cash.push({date,type:'out',cat:'Cement payment',name:m+' payment'+(v('sp-note')?' ('+v('sp-note')+')':''),amt});save();render()}}
+  if(f.id==='lf'){const old=f.dataset.old,n=v('l-n').replace(/\s+/g,' '),job=v('l-job'),veh=job==='Driver'?v('l-veh'):'',sal=v('l-sal')==='1'?1:0;
+    if(!n)return;if(n!==old&&LAB.some(l=>l.n.toLowerCase()===n.toLowerCase())){labMsg=`There is already a ${n}. Add something to tell them apart, e.g. ${n} 2.`;render();return}
+    if(isMgr()&&old&&n!==old&&hasRec(old)){labMsg='Only the owner can change a name that already has records.';render();return}
+    if(['Customer'].includes(n)){labMsg='Please use a real name.';render();return}
+    if(job==='Bucket'&&LAB.some(l=>l.n!==old&&l.job==='Bucket'&&working(l))){const w=LAB.find(l=>l.n!==old&&l.job==='Bucket'&&working(l));labMsg=`${w.n} is on the bucket now. Mark ${w.n} as left first, or change his job, so trolleys aren't paid twice.`;render();return}
+    let l=old?labOf(old):null,msg='';
+    if(veh){const h=LAB.find(x=>x.n!==old&&working(x)&&x.job==='Driver'&&x.veh===veh);if(h){h.veh='';msg=` ${veh} taken off ${h.n}; he now has no fixed vehicle.`}}
+    if(l){if(n!==old)labRename(old,n);Object.assign(l,{n,job,veh,sal,from:v('l-from')})}else{l={n,job,veh,sal,from:v('l-from')||T,left:''};S.labour.push(l)}
+    S.tripRate[n]=v('l-rate');if(sal)S.salary[n]=v('l-salary');
+    labMsg=(old?n+' updated.':n+' added. He is now on the driver lists, Weekly trips'+(sal?' and Salary.':'.'))+msg;labAdd=false;labEdit=null;save();render()}
+  if(f.id==='vf'){const old=f.dataset.old,n=v('v-n').replace(/\s+/g,' '),low=n.toLowerCase(),drv=v('v-drv');if(!n)return;
+    if(S.vehicles.some(x=>x.n!==old&&x.n.toLowerCase()===low)||low==='self pickup'||low.endsWith("'s loader")){vehMsg=`The name ${n} is already used. Choose another name.`;render();return}
+    if(isMgr()&&old&&n!==old&&vehRec(old)){vehMsg='Only the owner can change a name that already has records.';render();return}
+    const max=Math.max(0,Math.floor(Number(v('v-max'))||0))||'',type=v('v-type');let x=old?vehOf(old):null;
+    if(x){if(n!==old){allOrders().forEach(o=>o.dels.forEach(d=>{if(d.veh===old)d.veh=n}));(S.extra||[]).forEach(t=>{if(t.veh===old)t.veh=n});LAB.forEach(l=>{if(l.veh===old)l.veh=n})}Object.assign(x,{n,type,max})}
+    else S.vehicles.push({n,type,max,off:''});
+    LAB.forEach(l=>{if(l.veh===n&&l.n!==drv)l.veh=''});const d=drv&&labOf(drv);if(d)d.veh=n;
+    vehMsg=old?n+' updated.':n+' added. It is now on the vehicle lists.';vehAdd=false;vehEdit=null;save();render()}
+  if(f.id==='xf'){if(!S.extra)S.extra=[];S.extra.push({date:tday,veh:v('x-veh'),drv:v('x-drv'),q:Math.max(1,Number(v('x-q'))||1),note:v('x-note')});save();render()}
+  if(f.id==='pf'){const amt=Number(v('p-amt'));if(amt>0){S.cash.push({date:T,type:'in',cat:'Khata payment',name:v('p-name'),amt});save();render()}}
+  if(f.id==='cf'){const amt=Number(v('c-amt'));if(amt>0&&v('c-name')){const e={date:cday,type:v('c-type'),cat:v('c-cat'),name:v('c-name'),amt};if(e.cat==='Khata'&&v('c-what'))e.what=v('c-what');S.cash.push(e);save();render()}}
+});
+// Loads a backup file, or the data copied out of the old Claude page. Only into an empty register.
+document.getElementById('imp-f').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f||isMgr())return;
+  if(S.orders.length||S.cash.length){roleToast('There are already entries here. Clear all data first, then import.');return}
+  try{let r=JSON.parse(await f.text());if(r&&typeof r.json==='string')r=JSON.parse(r.json);if(!r||!Array.isArray(r.orders)||!Array.isArray(r.cash)||!r.rates)throw 0;
+    useState(r);save();render();roleToast('Imported '+r.orders.length+' orders and '+r.cash.length+' cash entries.')}catch(_){roleToast('That is not a BBM backup file.')}});
+render();
+BBM.start({msg:syncMsg,toast:roleToast,role:r=>{ROLE=r;applyRole()},load:s=>{useState(s);render()},newDay:()=>iso(new Date())!==T});
+}
+</script>
+</body>
+</html>

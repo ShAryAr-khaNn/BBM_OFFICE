@@ -1,0 +1,6 @@
+.vercel
+*.log
+BBM backup*.json
+.env
+local/logins
+local/config.local.js
