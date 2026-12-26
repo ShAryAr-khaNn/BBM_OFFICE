@@ -2,6 +2,9 @@
 # Starts BBM on this PC. Safe to run again; data stays. Stop: docker compose stop
 set -euo pipefail
 cd "$(dirname "$0")"
+if [ ! -f .env ] && docker volume inspect "${BBM_NAME:-bbm}_data" >/dev/null 2>&1; then
+  echo "Old BBM data exists on this PC but its .env is missing. Copy .env and local/logins from the old folder first."; exit 1
+fi
 [ -f .env ] || { umask 077; printf 'DB_PASSWORD=%s\nJWT_SECRET=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 32)" > .env; }
 [ -f local/logins ] || cp local/logins.example local/logins
 set -a; BBM_KEEP_PORT=${WEB_PORT:-}; . ./.env; . local/logins; [ -z "$BBM_KEEP_PORT" ] || WEB_PORT=$BBM_KEEP_PORT; set +a

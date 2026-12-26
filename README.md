@@ -9,13 +9,27 @@ Plain HTML/JS page (`public/`) + Supabase (login aur database). Koi build step n
 | `public/index.html` | Saari screens aur hisaab |
 | `public/sync.js` | Login, save, refresh, internet band ho to entry rokna |
 | `public/config.js` | Sirf online ke liye: Supabase ka URL aur public key |
-| `docker-compose.yml`, `start.sh`, `local/` | Is PC par chalane ka setup |
+| `setup.bat`, `local/setup.ps1` | Client ke Windows PC par ek click setup |
+| `docker-compose.yml`, `start.sh`, `local/` | Docker setup, aur Linux par chalane ka script |
 | `public/fonts/`, `public/jspdf.js` | Fonts aur PDF library, internet ke baghair bhi chalti hain |
 | `public/supabase.js` | Supabase library 2.45.4 |
 | `supabase/schema.sql` | Tables aur Owner/Manager ke rules |
 | `vercel.json` | Vercel settings |
 
-## Is PC par chalana (testing, Docker)
+## Client ke Windows PC par lagana
+1. Repo clone karein (ya GitHub se **Code > Download ZIP** karke kholein). Folder aisi jagah rakhein jahan se hatana na pare, jaise `C:\BBM`.
+2. **`setup.bat`** par double-click karein. Bas.
+
+Ye khud Docker check karta hai (na ho to pooch kar install karta hai; us ke baad PC restart karke `setup.bat` dobara chalana hoga), naye random passwords banata hai, database aur logins tayar karta hai, desktop par **BBM** ka shortcut rakhta hai aur page khol deta hai.
+
+- Logins: `local\logins` file, Notepad mein kholein. Ye file baad mein badalne se password nahi badalta.
+- Roz chalana: desktop par **BBM**. Data aur passwords wahi rehte hain.
+- Docker Desktop ki Settings > General mein "Start Docker Desktop when you sign in" on kar dein, to BBM PC ke sath khud chalu hoga.
+- `.env` aur `local\logins` ki copy USB mein rakhein. `.env` kho jaye to purana data nahi khulta.
+- Rozana page ke **Download backup** button se file lein. Data sirf isi PC par hai.
+- Update: `git pull`, phir `setup.bat`.
+
+## Apne PC (Linux) par chalana (testing, Docker)
 ```bash
 ./start.sh
 ```

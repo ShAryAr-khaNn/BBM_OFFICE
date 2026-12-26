@@ -2,3 +2,4 @@
 local
 docker-compose.yml
 start.sh
+setup.bat

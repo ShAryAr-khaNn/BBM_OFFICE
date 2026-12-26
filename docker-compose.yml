@@ -3,12 +3,14 @@ name: ${BBM_NAME:-bbm}
 services:
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment: { POSTGRES_PASSWORD: "${DB_PASSWORD}" }
     ports: ["127.0.0.1:${DB_PORT:-5433}:5432"]
-    volumes: ["data:/var/lib/postgresql/data", "./local/init.sh:/docker-entrypoint-initdb.d/init.sh:ro"]
+    volumes: ["data:/var/lib/postgresql/data", "./local/init.sh:/docker-entrypoint-initdb.d/init.sh:ro", "./supabase:/bbm:ro"]
     healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres", "-h", "127.0.0.1"], interval: 1s, retries: 60 }
   auth:   # logins
     image: supabase/gotrue:v2.158.1
+    restart: unless-stopped
     depends_on: { db: { condition: service_healthy } }
     environment:
       GOTRUE_API_HOST: 0.0.0.0
@@ -26,6 +28,7 @@ services:
       GOTRUE_DISABLE_SIGNUP: "true"
   rest:   # API over the database
     image: postgrest/postgrest:v12.2.3
+    restart: unless-stopped
     depends_on: { db: { condition: service_healthy } }
     environment:
       PGRST_DB_URI: postgres://authenticator:${DB_PASSWORD}@db:5432/postgres
@@ -34,6 +37,7 @@ services:
       PGRST_JWT_SECRET: ${JWT_SECRET}
   web:
     image: caddy:2-alpine
+    restart: unless-stopped
     depends_on: [auth, rest]
     ports: ["127.0.0.1:${WEB_PORT:-8080}:8080"]
     volumes: ["./local:/etc/caddy:ro", "./public:/site:ro"]
