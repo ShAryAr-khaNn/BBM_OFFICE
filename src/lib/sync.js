@@ -115,9 +115,10 @@ async function sync() {
 
 // A few bill numbers are kept ready so an order can be written during a short internet cut.
 let topping = false;
+export let noError = '';   // why the server refused a number; empty when it was only the internet
 async function topUp() {
   if (topping) return; topping = true;
-  try { let a = read(NOS, []); while (a.length < 3) { const { data, error } = await sb.rpc('bbm_next_no'); if (error) break; a = read(NOS, []).concat([Number(data)]); localStorage.setItem(NOS, JSON.stringify(a)); } } catch (e) {}
+  try { let a = read(NOS, []); while (a.length < 3) { const { data, error, status } = await sb.rpc('bbm_next_no'); noError = error && status >= 400 ? error.message : ''; if (error) break; a = read(NOS, []).concat([Number(data)]); localStorage.setItem(NOS, JSON.stringify(a)); } } catch (e) {}
   topping = false;
 }
 export function billNo(S) {

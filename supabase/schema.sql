@@ -143,6 +143,7 @@ begin
   update public.bbm_counter set n = greatest(n,
       coalesce((select max(id::bigint) from public.bbm_records where coll = 'orders' and id ~ '^[0-9]{1,15}$'), 0),
       coalesce((select max((data->'o'->>'id')::bigint) from public.bbm_records where coll = 'cancelled' and data->'o'->>'id' ~ '^[0-9]{1,15}$'), 0)) + 1
+    where one   -- Supabase refuses an UPDATE without WHERE
     returning n into v;
   return v;
 end $$;

@@ -1,6 +1,6 @@
 // Every change a person can make. Each one edits S and ends with commit().
 import { S, T, LAB, allOrders, amount, blockMax, commit, delivered, hasRec, isMgr, labOf, load, monName, nice, ordLocked, retd, salRows, toast, tripLocked, vehOf, vehRec, weekData, working } from './state.js';
-import { billNo, canon } from './sync.js';
+import { billNo, noError, canon } from './sync.js';
 
 const clean = s => String(s || '').trim().replace(/\s+/g, ' ');
 const num = v => Number(v) || 0;
@@ -19,7 +19,7 @@ const refundName = (o, q) => o.name + ' · ' + q + ' ' + o.mat + ' bags';
 export function addOrder(f, date) {
   const name = clean(f.pick || f.name); if (!name) return false;
   const id = billNo(S);
-  if (!id) { toast('Internet is needed to write more orders. Please try again in a moment.'); return false; }
+  if (!id) { toast(noError ? 'Could not get a bill number: ' + noError : 'Internet is needed to write more orders. Please try again in a moment.'); return false; }
   const half = f.load.startsWith('Half n Half');
   const o = { id, date, name, mat: f.mat, mat2: half ? f.mat2 : '', load: f.load, qty: Math.max(1, Math.floor(num(f.qty)) || 1), rate: num(f.rate), kar: Math.max(0, num(f.kar)), pay: f.pay, notes: f.notes.trim(), dels: [] };
   S.orders.push(o);

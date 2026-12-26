@@ -84,5 +84,4 @@ PC ka data online le jana ho: local app mein **Download backup**, phir online ap
 - Page khula ho aur internet jaye to entries device par rukti hain aur khud chali jati hain. Page kholne ke liye internet chahiye.
 - Har tabdeeli `bbm_history` table mein likhi jati hai (kis ne, kab, pehle kya tha).
 - Sign aur stamp ki tasveer sirf usi device par rehti hai.
-# BBM_OFFICE
-# BBM_OFFICE
+
