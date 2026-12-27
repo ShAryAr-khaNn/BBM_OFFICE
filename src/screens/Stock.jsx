@@ -1,6 +1,6 @@
 import { CEM, S, isMgr, nice, rs, stockData, useStore } from '../lib/state.js';
 import { removeCement, setOpenStock } from '../lib/actions.js';
-import { Cell, Field, Table, Tile, X } from '../components.jsx';
+import { Cell, Field, Help, Table, Tile, X } from '../components.jsx';
 
 export default function Stock() {
   useStore();
@@ -15,7 +15,7 @@ export default function Stock() {
       <div className="daysum" style={{ marginTop: 0 }}><Tile c={x.have < 50 ? 'bad' : ''} v={x.have} t="bags in stock" /><Tile v={x.booked} t="booked, not delivered" /><Tile c={x.free < 0 ? 'bad' : 'ok'} v={x.free} t="free to sell" /></div>
       {x.free < 50 && <p className="bad" style={{ margin: '10px 0 0' }}>{x.free < 0 ? 'More booked than in stock. Order cement.' : 'Stock is low. Order cement soon.'}</p>}
       <p className="note">Start {x.open} + received {x.inn} − delivered {x.out}{x.ret ? ' + returned ' + x.ret : ''} = {x.have}</p></div>)}</div>
-    <p className="note">New cement is entered on the Company khata tab and comes into stock by itself. Delivered cement goes out of stock by itself when a trip is logged on the Roznamcha. Bags a customer returns come back into stock by themselves.</p>
+    <Help>New cement is entered on the Company khata tab and comes into stock by itself. Delivered cement goes out of stock by itself when a trip is logged on the Roznamcha. Bags a customer returns come back into stock by themselves.</Help>
     <div className="row"><h2>Stock in and out</h2></div>
     <div className="panel"><Table head={['Date', 'Company', '>In', '>Out', 'Detail']}>{moves.map((m, i) => <tr key={i}><td className="num">{nice(m.date)}</td><td>{m.mat.replace(' cement', '')}</td><td className="r num ok">{m.inn ? '+' + m.inn : ''}</td><td className="r num bad">{m.out ? '−' + m.out : ''}</td><td>{m.txt}{m.x && !isMgr() && <> <X label="Remove entry" onClick={() => removeCement(m.x)} /></>}</td></tr>)}
       {!moves.length && <tr><td colSpan="5">Nothing yet</td></tr>}</Table></div>

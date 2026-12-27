@@ -49,4 +49,15 @@ export function DayBar({ title, day, set }) {
 }
 export const Tile = ({ v, t, c = '', box }) => <div className={box}><b className={'num ' + c}>{v}</b><span>{t}</span></div>;
 export const DayName = ({ d }) => <><b>{nice(d)}</b>{d === T && <span className="tag">TODAY</span>}{isFri(d) && <span className="tag" style={{ color: 'var(--mute)' }}>OFF</span>}</>;
-export const Table = ({ head, className, children }) => <div className="scroll"><table className={className}>{head && <thead><tr>{head.map((h, i) => { const r = h.startsWith('>'); return <th key={i} className={r ? 'r' : undefined}>{r ? h.slice(1) : h}</th>; })}</tr></thead>}<tbody>{children}</tbody></table></div>;
+// Below 700px a `stack` table shows each row as a small card, with the column name beside every value.
+export function Table({ head, className = '', stack, children }) {
+  const box = useRef();
+  useEffect(() => { if (stack) box.current.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => { if (td.colSpan === 1) td.dataset.l = (head[i] || '').replace(/^>/, ''); })); });
+  return <div className="scroll" ref={box}><table className={className + (stack ? ' stack' : '')}>{head && <thead><tr>{head.map((h, i) => { const r = h.startsWith('>'); return <th key={i} className={r ? 'r' : undefined}>{r ? h.slice(1) : h}</th>; })}</tr></thead>}<tbody>{children}</tbody></table></div>;
+}
+// Explanations and long records stay folded until someone wants them.
+export const Help = ({ children }) => <details className="help"><summary>How this works</summary><p>{children}</p></details>;
+export const Fold = ({ title, children, ...p }) => <details className="fold panel mt" {...p}><summary>{title}</summary><div>{children}</div></details>;
+// One choice out of a few, all of them visible. `list` is like Pick's.
+export const Choice = ({ label, v, set, list, className = '', id }) => <div className={'choice ' + className} id={id} role="group" aria-label={label}><span className="lbl">{label}</span>
+  <div>{list.map(x => Array.isArray(x) ? x : [x, x]).map(([k, t]) => <button key={k} type="button" data-k={k} aria-pressed={v === k} onClick={() => set(k)}>{t}</button>)}</div></div>;

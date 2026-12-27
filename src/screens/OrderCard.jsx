@@ -16,7 +16,7 @@ function DeliverForm({ o, day, done }) {
     {lo && <Check on={f.withLo} set={withLo => set({ withLo })}>Send with {lo.mat} on the same trip (logs that trip too, counted as 1 trip)</Check>}
     {rides.map(c => <Check key={c.id} on={!f.off.includes(c.id)} set={on => set({ off: on ? f.off.filter(x => x !== c.id) : [...f.off, c.id] })}>Send {c.qty - delivered(c)} {c.mat} bags on this same trip (counted as 1 trip)</Check>)}
     {o.load === 'Piece' && limits.length > 0 && <p className="note wide">{limits.map(n => n + ' takes ' + blockMax(n) + ' blocks a trip').join(', ')}. More than that is split into trips by itself.</p>}
-    <Btn onClick={save}>Save trip</Btn>
+    <Btn onClick={save}>Save trip</Btn><Btn ghost onClick={done}>Close</Btn>
   </div>;
 }
 function EditForm({ o, close }) {
@@ -33,7 +33,7 @@ function EditForm({ o, close }) {
     <Num label="Karaya (Rs)" placeholder="0" v={f.kar} set={kar => set({ kar })} />
     <Text wide label="Additional information" v={f.notes} set={notes => set({ notes })} />
     <Btn onClick={() => { editOrder(o.id, f, was); close(); }}>Save changes</Btn><Btn ghost onClick={close}>Close</Btn>
-    {dv > 0 && <p className="note wide">{dv} already delivered, so quantity can't go below {dv}. To change the vehicle of a trip, tap ✎ next to that trip.</p>}
+    {dv > 0 && <p className="note wide">{dv} already delivered, so quantity can't go below {dv}. To change the vehicle of a trip, tap Change next to that trip.</p>}
   </div>;
 }
 function TripForm({ o, i, close }) {
@@ -61,29 +61,34 @@ export default function OrderCard({ o, day, open, setOpen, showBill }) {
   const is = k => open === o.id + '|' + k, show = k => setOpen(o.id + '|' + k), close = () => setOpen(null);
   const sameDay = S.orders.filter(x => x.name === o.name && x.date === o.date).length;
   return <article className="card">
-    <div className="hd"><div><h3>{o.name}</h3><div className="what">{matTxt(o)} · {loadTxt(o)} ×<span className="num">{o.qty}</span> · {nice(o.date)}</div></div>
-      <button type="button" className={'pill ' + (o.pay === 'Khata' ? 'k' : 'c')} disabled={lock} aria-label={`${o.pay}. Switch between Cash and Khata`} onClick={() => switchPay(o)}>{o.pay}{lock ? '' : ' ⇄'}</button></div>
+    <div className="hd"><div><h3>{o.name}</h3><div className="what">{matTxt(o)} · {loadTxt(o)} <span className="num">× {o.qty}</span></div></div>
+      <div className="amt"><b className="num">{rs(amount(o))}</b><span className={'pill ' + (o.pay === 'Khata' ? 'k' : 'c')}>{o.pay}</span></div></div>
     {L && o.qty <= 12 ? <div className="bar">{Array.from({ length: o.qty }, (_, i) => <i key={i} style={{ background: i < d ? 'var(--acc)' : 'transparent' }} />)}</div>
       : <div className="bar cont"><i style={{ width: Math.min(100, d / o.qty * 100) + '%' }} /></div>}
-    <div className="prog"><span><b>{d}</b> of {o.qty} {unit(o.load, o.qty)} delivered{rt > 0 && <> · <b className="bad">{rt} returned</b></>}</span><span className={'num ' + (done ? 'ok' : '')}>{done ? 'Complete' : rs((o.qty - d) * o.rate) + ' left'}</span></div>
-    {o.kar > 0 && <div className="what" style={{ margin: '8px 0 0' }}>Karaya: <b className="num">{rs(o.kar)}</b></div>}
+    <div className="prog"><span><b>{d}</b> of {o.qty} {unit(o.load, o.qty)} delivered{rt > 0 && <> · <b className="bad">{rt} returned</b></>}</span><span className={'num ' + (done ? 'ok' : '')}>{done ? 'Delivered' : (o.qty - d) + ' left'}</span></div>
+    <div className="what" style={{ margin: '8px 0 0' }}>Bill {o.id} · {nice(o.date)}{o.kar > 0 && <> · includes karaya <b className="num">{rs(o.kar)}</b></>}</div>
     {lo && !done && <div className="what" style={{ margin: '8px 0 0' }}>Can go with the {lo.mat} trip</div>}
     {o.notes && <div className="what" style={{ margin: '8px 0 0' }}>Note: {o.notes}</div>}
     {o.dels.length > 0 && <ul className="trips">{o.dels.map((t, i) => is('trip' + i) ? <TripForm key={i} o={o} i={i} close={close} /> : <li key={i}>
       <span>{L ? 'Trip ' + (i + 1) : t.q + ' ' + unit(o.load, t.q)} · {t.veh === 'Self pickup' ? <b>Customer took it</b> : <><b>{t.veh}</b> · {t.drv}</>}{t.cem && <> · <b>+ {t.cem}</b></>}{t.ride ? ' · went on the same trip' : ''}</span>
-      <span>{nice(t.date)}{!t.ride && !(isMgr() && tripLocked(t)) && <> <Btn ghost className="sm" aria-label="Change vehicle" onClick={() => show('trip' + i)}>✎</Btn></>}</span></li>)}</ul>}
+      <span>{nice(t.date)}{!t.ride && !(isMgr() && tripLocked(t)) && <> <Btn ghost className="sm" aria-label="Change vehicle" onClick={() => show('trip' + i)}>Change</Btn></>}</span></li>)}</ul>}
     {rt > 0 && <ul className="trips">{o.rets.map((r, i) => <li key={i}><span><b className="bad">{r.q} bags returned</b> · {rs(r.q * o.rate)} {o.pay === 'Khata' ? 'cut from khata' : 'given back in cash'}</span><span>{nice(r.date)}{!isMgr() && <> <X label="Remove return" onClick={() => removeReturn(o, r)} /></>}</span></li>)}</ul>}
     {is('deliver') && !done && <DeliverForm o={o} day={day} done={close} />}
     {is('edit') && <EditForm o={o} close={close} />}
     {is('return') && <ReturnForm o={o} day={day} close={close} />}
     <div className="foot">
-      {!done && !is('deliver') && <><Btn ghost onClick={() => show('deliver')}>+ Log delivery</Btn>{!L && <Btn ghost onClick={() => { selfPick(o, day); close(); }}>Customer took it</Btn>}</>}
-      {o.load === 'Bag' && d - rt > 0 && !is('return') && <Btn ghost onClick={() => show('return')}>↩ Bags returned</Btn>}
+      {!done && !is('deliver') && <><Btn onClick={() => show('deliver')}>Deliver</Btn>{!L && <Btn ghost onClick={() => { selfPick(o, day); close(); }}>Customer took it</Btn>}</>}
       <Btn ghost onClick={() => showBill(billOrder(o))}>Bill</Btn>
-      {!is('edit') && !lock && <Btn ghost onClick={() => show('edit')}>✎ Edit</Btn>}
-      {!isMgr() && <Sure className="btn ghost red" ask={o.dels.length ? `Tap again: cancel it and its ${o.dels.length} trip${o.dels.length > 1 ? 's' : ''}` : 'Tap again to cancel'} onSure={() => { cancelOrder(o); close(); }}>Cancel order</Sure>}
-      {sameDay > 1 && <Btn ghost onClick={() => showBill(billDay(o.name, o.date))}>Day bill ({sameDay} orders)</Btn>}
+      <Btn ghost aria-expanded={is('more')} onClick={() => is('more') ? close() : show('more')}>{is('more') ? 'Less' : 'More'}</Btn>
     </div>
+    {is('more') && <div className="foot more">
+      {!lock && <Btn ghost onClick={() => show('edit')}>Edit order</Btn>}
+      {!lock && <Btn ghost onClick={() => { switchPay(o); close(); }}>Change to {o.pay === 'Cash' ? 'Khata' : 'Cash'}</Btn>}
+      {o.load === 'Bag' && d - rt > 0 && <Btn ghost onClick={() => show('return')}>Bags returned</Btn>}
+      {sameDay > 1 && <Btn ghost onClick={() => showBill(billDay(o.name, o.date))}>One bill for {sameDay} orders</Btn>}
+      {!isMgr() && <Sure className="btn ghost red" ask={o.dels.length ? `Tap again: cancel it and its ${o.dels.length} trip${o.dels.length > 1 ? 's' : ''}` : 'Tap again to cancel'} onSure={() => { cancelOrder(o); close(); }}>Cancel order</Sure>}
+      {isMgr() && lock && <p className="note">Only the owner can change an old or delivered order.</p>}
+    </div>}
   </article>;
 }
 export const paySum = (a, p) => a.filter(o => o.pay === p).reduce((s, o) => s + amount(o), 0);

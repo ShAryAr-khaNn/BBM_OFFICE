@@ -36,7 +36,7 @@ Ye khud Docker check karta hai (na ho to pooch kar install karta hai; us ke baad
 - Roz chalana: desktop par **BBM**. Data aur passwords wahi rehte hain.
 - Docker Desktop ki Settings > General mein "Start Docker Desktop when you sign in" on kar dein, to BBM PC ke sath khud chalu hoga.
 - `.env` aur `local\logins` ki copy USB mein rakhein. `.env` kho jaye to purana data nahi khulta.
-- Rozana page ke **Download backup** button se file lein. Data sirf isi PC par hai.
+- **Backup & account** page ke **Download backup** button se file lein. Data sirf isi PC par hai.
 - Update: `git pull`, phir `setup.bat`.
 
 ## Apne PC (Linux) par chalana (testing, Docker)
@@ -79,7 +79,7 @@ Vercel par sirf page chalta hai, database nahi. Is liye database online (Supabas
 PC ka data online le jana ho: local app mein **Download backup**, phir online app mein Owner se **Import backup**.
 
 ## Yaad rakhein
-- Supabase free project kuch din istemal na ho to ruk jata hai (dashboard se dobara chalta hai), aur free plan mein backup nahi hota. Page ke **Download backup** button se file lete rahein.
+- Supabase free project kuch din istemal na ho to ruk jata hai (dashboard se dobara chalta hai), aur free plan mein backup nahi hota. **Backup & account** page ke **Download backup** button se file lete rahein.
 - Vercel ka free plan testing/zaati istemal ke liye hai; dukan par pakka chalane se pehle uski shartein dekh lein.
 - Page khula ho aur internet jaye to entries device par rukti hain aur khud chali jati hain. Page kholne ke liye internet chahiye.
 - Har tabdeeli `bbm_history` table mein likhi jati hai (kis ne, kab, pehle kya tha).

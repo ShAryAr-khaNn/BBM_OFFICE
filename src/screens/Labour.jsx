@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { JOBS, LAB, OWNV, S, T, hasRec, isMgr, nice, rs, useStore, working } from '../lib/state.js';
 import { labourBack, labourLeft, removeLabour, saveLabour, snap } from '../lib/actions.js';
-import { Btn, DateIn, Num, Pick, Text, useForm } from '../components.jsx';
+import { Btn, DateIn, Help, Num, Pick, Text, useForm } from '../components.jsx';
 
 const job = l => JOBS[l.job].split(' (')[0];
 const payTxt = l => (l.sal ? rs(S.salary[l.n]) + '/month + ' : '') + (S.tripRate[l.n] ? rs(S.tripRate[l.n]) + (l.job === 'Bucket' ? '/trolley' : '/trip') : 'trip rate not set');
@@ -38,6 +38,6 @@ export default function Labour() {
       {!act.length && <p className="note">No labour added</p>}</div>
     <div className="panel"><h2>Left</h2>{gone.length ? <table><tbody>{gone.map(l => <tr key={l._id || l.n}><td><b style={name}>{l.n}</b><br /><small>{job(l)} · {l.from ? nice(l.from) + ' to ' : 'left '}{nice(l.left)}</small></td>
       <td className="r" style={side}><Btn ghost className="md" onClick={() => say(labourBack(l))}>Came back</Btn>{!isMgr() && !hasRec(l.n) && <> <Btn ghost className="md red" onClick={() => say(removeLabour(l))}>Delete</Btn></>}</td></tr>)}</tbody></table> : <p className="note">Nobody has left</p>}
-      <p className="note">Labour who left keep all their old records. Came back puts them on the lists again from today. Delete only shows for someone with no records at all (e.g. added by mistake).</p></div>
+      <Help>Labour who left keep all their old records. Came back puts them on the lists again from today. Delete only shows for someone with no records at all (e.g. added by mistake).</Help></div>
   </>;
 }
