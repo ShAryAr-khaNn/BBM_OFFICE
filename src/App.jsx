@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { T, isMgr, nice, ui, useStore } from './lib/state.js';
 import { backup, clearAll, importFile } from './lib/actions.js';
+import { canAsk, install, installed, isApple } from './lib/install.js';
 import { logout } from './lib/sync.js';
 import { Btn, Sure } from './components.jsx';
 import Login from './Login.jsx';
@@ -33,6 +34,8 @@ function Settings() {
   return <>
     <div className="panel mb"><h2>Your login</h2><p className="lead">You are logged in as <b id="rolebadge">{isMgr() ? 'Manager' : 'Owner'}</b>. Everything you enter is saved by itself and kept online, so it is there on any phone or computer where you log in.</p>
       <div className="foot"><Btn ghost onClick={logout}>Log out</Btn></div></div>
+    {!installed() && <div className="panel mb" id="install"><h2>Install the app</h2><p className="lead">Put BBM on this phone or computer, so it opens from its own icon. {canAsk() ? '' : isApple() ? 'On iPhone: open this page in Safari, tap Share, then "Add to Home Screen".' : 'Open the browser menu (⋮) and tap "Install app" or "Add to Home screen".'}</p>
+      {canAsk() && <div className="foot"><Btn onClick={install}>Install BBM</Btn></div>}</div>}
     <div className="panel mb"><h2>Backup</h2><p className="lead">Download a copy of the whole register and keep it somewhere safe.</p>
       <div className="foot"><Btn onClick={backup}>Download backup</Btn>{!isMgr() && <><Btn ghost onClick={() => file.current.click()}>Import backup</Btn>
         <input ref={file} type="file" id="imp-f" accept=".json,application/json" className="hidden" aria-label="Backup file" onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); }} /></>}</div></div>

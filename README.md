@@ -81,7 +81,8 @@ PC ka data online le jana ho: local app mein **Download backup**, phir online ap
 ## Yaad rakhein
 - Supabase free project kuch din istemal na ho to ruk jata hai (dashboard se dobara chalta hai), aur free plan mein backup nahi hota. **Backup & account** page ke **Download backup** button se file lete rahein.
 - Vercel ka free plan testing/zaati istemal ke liye hai; dukan par pakka chalane se pehle uski shartein dekh lein.
-- Page khula ho aur internet jaye to entries device par rukti hain aur khud chali jati hain. Page kholne ke liye internet chahiye.
+- Page khula ho aur internet jaye to entries device par rukti hain aur khud chali jati hain. App bina internet ke khul to jati hai, lekin data dekhne ke liye internet chahiye.
+- Phone ya PC par app ki tarah lagane ke liye: **Backup & account** > **Install BBM**. iPhone par Safari > Share > **Add to Home Screen**.
 - Har tabdeeli `bbm_history` table mein likhi jati hai (kis ne, kab, pehle kya tha).
 - Sign aur stamp ki tasveer sirf usi device par rehti hai.
 

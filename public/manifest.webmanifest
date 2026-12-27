@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "BBM Office Register",
+  "short_name": "BBM",
+  "description": "Best Building Materials: orders, khata, cash book, trips and salary.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4ede0",
+  "theme_color": "#e2bf73",
+  "lang": "en",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
