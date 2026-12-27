@@ -50,6 +50,9 @@ create policy bbm_hist on public.bbm_history for select to authenticated using (
 revoke all on public.bbm_members, public.bbm_records, public.bbm_history, public.bbm_counter from anon, authenticated;
 revoke all on sequence public.bbm_ver from anon, authenticated;
 grant select on public.bbm_records, public.bbm_history to authenticated;
+-- For the Users page (api/users.js on Vercel). New Supabase projects do not give this by themselves.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.bbm_members to service_role;
 
 -- What a manager may not do. Same rules as the buttons on the page.
 create or replace function public.bbm_manager_check(c text, o jsonb, was_deleted boolean, n jsonb, del boolean)

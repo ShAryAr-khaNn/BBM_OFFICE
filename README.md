@@ -74,6 +74,7 @@ Vercel par sirf page chalta hai, database nahi. Is liye database online (Supabas
 1. vercel.com > **Add New > Project** > GitHub se `BBM_office` import karein. Framework khud **Vite** aa jayega.
 2. **Environment Variables** mein ye dalein (Supabase > Project Settings > API Keys se):
    - `VITE_SUPABASE_KEY` = **anon / publishable** key. `service_role` / secret key kabhi nahi.
+   - `SUPABASE_SECRET_KEY` = **Secret key** (Sensitive mark karein). Ye sirf server par rehti hai, app ke **Users** page ke liye: owner wahin se login bana, badal aur hata sakta hai. Is naam ke aage `VITE_` kabhi na lagayein, warna key sab ko nazar aa jayegi.
 3. **Deploy**. Project URL pehle se `.env.production` mein hai (doosra Supabase project ho to wahan badlein). Variables baad mein badlein to **Redeploy** karna parta hai.
 
 PC ka data online le jana ho: local app mein **Download backup**, phir online app mein Owner se **Import backup**.

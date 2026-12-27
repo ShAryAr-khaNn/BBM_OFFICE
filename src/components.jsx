@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { T, isFri, nice, rs, shift } from './lib/state.js';
 
 // Like useState, but the value is still there when you come back to the tab.
@@ -22,11 +22,12 @@ export function Pick({ label, v, set, list, ...p }) {
 export const Check = ({ on, set, children }) => <label className="chkrow"><input type="checkbox" checked={on} onChange={e => set(e.target.checked)} /> {children}</label>;
 
 // A number inside a table: saved when you leave it or press Enter.
-export function Cell({ value, onSave, ...p }) {
+// `onType` hears every key, and null when you leave.
+export function Cell({ value, onSave, onType = () => {}, ...p }) {
   const [v, set] = useState(value ?? ''), busy = useRef(false);
   useEffect(() => { if (!busy.current) set(value ?? ''); }, [value]);
-  return <input type="number" min="0" value={v} {...p} onFocus={() => { busy.current = true; }} onChange={e => set(e.target.value)}
-    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={() => { busy.current = false; if (String(v) !== String(value ?? '')) onSave(v); }} />;
+  return <input type="number" min="0" value={v} {...p} onFocus={() => { busy.current = true; }} onChange={e => { set(e.target.value); onType(e.target.value); }}
+    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={() => { busy.current = false; if (String(v) !== String(value ?? '')) onSave(v); onType(null); }} />;
 }
 // Asks for a second tap before doing something serious.
 export function Sure({ ask, onSure, children, ...p }) {
@@ -63,3 +64,6 @@ export const Choice = ({ label, v, set, list, className = '', id }) => <div clas
   <div>{list.map(x => Array.isArray(x) ? x : [x, x]).map(([k, t]) => <button key={k} type="button" data-k={k} aria-pressed={v === k} onClick={() => set(k)}>{t}</button>)}</div></div>;
 // A khata balance: udhar in red, money they have with us in green.
 export const Bal = ({ n }) => <span className={'num ' + (n > 0 ? 'bad' : 'ok')}>{n < 0 ? rs(-n) + ' advance' : rs(n)}</span>;
+// True on a phone-sized screen, and follows the window when it changes.
+const small = matchMedia('(max-width:700px)');
+export const usePhone = () => useSyncExternalStore(f => { small.addEventListener('change', f); return () => small.removeEventListener('change', f); }, () => small.matches);

@@ -15,6 +15,7 @@ import Salary from './screens/Salary.jsx';
 import Labour from './screens/Labour.jsx';
 import Vehicles from './screens/Vehicles.jsx';
 import Rates from './screens/Rates.jsx';
+import Users from './screens/Users.jsx';
 
 // key, name, small explanation, screen, icon (a 24 x 24 line drawing)
 const GROUPS = [
@@ -23,6 +24,7 @@ const GROUPS = [
   ['Cement', [['stock', 'Cement stock', 'Bags in the godown', Stock, 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'], ['supp', 'Company khata', 'Cement bought and paid', Company, 'M4 20V8l6 4V8l6 4V4h4v16zM8 16h2M14 16h2']]],
   ['Staff', [['salary', 'Salary', 'Salary and advance', Salary, 'M3 7h15v3M3 7v12h18V10H5a2 2 0 0 1-2-2zM17 14.5h.01'], ['labour', 'Labour', 'Add or change workers', Labour, 'M5 13a7 7 0 0 1 14 0zM3 13h18M10 6V4h4v2M8 17c1 2 2.3 3 4 3s3-1 4-3']]],
   ['Setup', [['vehicles', 'Vehicles', 'Trolleys and loaders', Vehicles, 'M7 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM18 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM5 12V5h7l2 7h5v3M11 17h4.5'], ['rates', 'Rates', 'Price of each material', Rates, 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01'],
+    ['users', 'Users', 'Who can log in', Users, 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.5 3.5-6.5 8-6.5s8 2 8 6.5M18 8h4M20 6v4'],
     ['settings', 'Backup & account', 'Backup and log out', Settings, 'M12 3v11M8 10l4 4 4-4M4 16v4h16v-4']]]
 ];
 const TABS = GROUPS.flatMap(g => g[1]), PHONE = { orders: 'Orders', khata: 'Khata', cash: 'Cash', trips: 'Trips' };
@@ -56,7 +58,7 @@ export default function App() {
   return <div className="app">
     <nav className={'side' + (more ? ' show' : '')} aria-label="Sections">
       <div className="brand">Best Building Materials</div>
-      {GROUPS.map(([g, a]) => <div className="grp" key={g}><span>{g}</span>{a.map(item)}</div>)}
+      {GROUPS.map(([g, a]) => <div className="grp" key={g}><span>{g}</span>{a.filter(t => t[0] !== 'users' || !isMgr()).map(item)}</div>)}
     </nav>
     <div className="page">
       <header className="top"><div><h1>{name}</h1><p>{sub}</p></div><div className="when"><b>{nice(T)}</b><span id="syncmsg" className={fine ? 'fine' : 'warn'} role="status">{ui.msg}</span></div></header>

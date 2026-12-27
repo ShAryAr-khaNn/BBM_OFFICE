@@ -159,6 +159,7 @@ export async function start(hooks) {
   const { data } = await sb.auth.getSession();
   if (data.session) await enter(data.session); else needLogin();
 }
+export const token = async () => ((await sb.auth.getSession()).data.session || {}).access_token || '';
 export async function signIn(email, password) {
   const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
   if (error) { needLogin(error.status === 400 ? 'Wrong email or password.' : 'Could not log in: ' + error.message); return; }
