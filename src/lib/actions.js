@@ -1,5 +1,5 @@
 // Every change a person can make. Each one edits S and ends with commit().
-import { S, T, LAB, allOrders, amount, blockMax, commit, delivered, hasRec, isMgr, labOf, load, monName, nice, ordLocked, retd, salRows, toast, tripLocked, vehOf, vehRec, weekData, working } from './state.js';
+import { S, T, LAB, allOrders, amount, blockMax, byHand, cleanPhone, commit, delivered, hasRec, isMgr, labOf, lastOrder, load, oldOf, monName, nice, ordLocked, retd, salRows, toast, tripLocked, vehOf, vehRec, weekData, working } from './state.js';
 import { billNo, noError, canon } from './sync.js';
 
 const clean = s => String(s || '').trim().replace(/\s+/g, ' ');
@@ -16,12 +16,15 @@ const saleOf = o => c => c.cat === 'Cash sale' && c.name === o.name && c.date ==
 const refundOf = (o, r) => c => c.cat === 'Cement return' && c.date === r.date && c.name === refundName(o, r.q);
 const refundName = (o, q) => o.name + ' · ' + q + ' ' + o.mat + ' bags';
 
+// A name already in the register keeps its old spelling, so nobody gets two khatas.
+export const spelling = n => { const same = x => x.name.toLowerCase() === n.toLowerCase(), hit = S.orders.find(same) || S.cash.find(c => same(c) && ['Khata payment', 'Khata', 'Bought for customer', 'Old balance'].includes(c.cat)); return hit ? hit.name : n; };
 export function addOrder(f, date) {
   const name = clean(f.pick || f.name); if (!name) return false;
   const id = billNo(S);
   if (!id) { toast(noError ? 'Could not get a bill number: ' + noError : 'Internet is needed to write more orders. Please try again in a moment.'); return false; }
   const half = f.load.startsWith('Half n Half');
   const o = { id, date, name, mat: f.mat, mat2: half ? f.mat2 : '', load: f.load, qty: Math.max(1, Math.floor(num(f.qty)) || 1), rate: num(f.rate), kar: Math.max(0, num(f.kar)), pay: f.pay, notes: f.notes.trim(), dels: [] };
+  const phone = cleanPhone(f.phone); if (phone) o.phone = phone;
   S.orders.push(o);
   if (o.pay === 'Cash') S.cash.push({ date, type: 'in', cat: 'Cash sale', name, amt: amount(o) });
   commit(); return true;
@@ -30,9 +33,14 @@ export function editOrder(id, f, was) {
   const o = S.orders.find(x => x.id === id); if (stale(o, was)) return true;
   if (isMgr() && ordLocked(o)) { toast('This order is delivered or old. Only the owner can change it now.'); return true; }
   const sale = o.pay === 'Cash' && S.cash.find(saleOf(o)), half = f.load.startsWith('Half n Half');
-  Object.assign(o, { name: clean(f.name) || o.name, mat: f.mat, load: f.load, mat2: half ? f.mat2 : '', qty: Math.max(1, delivered(o), Math.floor(num(f.qty)) || 1), rate: num(f.rate), kar: Math.max(0, num(f.kar)), notes: f.notes.trim() });
+  Object.assign(o, { name: spelling(clean(f.name)) || o.name, mat: f.mat, load: f.load, mat2: half ? f.mat2 : '', qty: Math.max(1, delivered(o), Math.floor(num(f.qty)) || 1), rate: num(f.rate), kar: Math.max(0, num(f.kar)), notes: f.notes.trim() });
   if (sale) { sale.amt = amount(o); sale.name = o.name; }
   commit(); return true;
+}
+export function setPhone(name, v) {
+  const o = lastOrder(name) || oldOf(name); if (!o) return false;
+  if (isMgr() && (!o.dels || ordLocked(o))) { toast('Only the owner can change this number now. You can also write it on the next order for ' + name + '.'); return false; }
+  o.phone = cleanPhone(v); commit(); toast(o.phone ? 'Number saved for ' + name : 'Number removed'); return true;
 }
 export function cancelOrder(o) {
   if (ownerOnly()) return;
@@ -90,7 +98,38 @@ export function addExtra(f, date) { S.extra.push({ date, veh: f.veh, drv: f.drv,
 export function removeExtra(x) { if (ownerOnly()) return; S.extra = S.extra.filter(y => y !== x); commit(); }
 
 /* ---------- money ---------- */
-export function payKhata(name, amt) { if (!name || !(num(amt) > 0)) return false; S.cash.push({ date: T, type: 'in', cat: 'Khata payment', name, amt: num(amt) }); commit(); return true; }
+export function payKhata(name, amt, date = T, note = '') {
+  if (!name || !(num(amt) > 0)) return false;
+  const c = { date: date || T, type: 'in', cat: 'Khata payment', name, amt: num(amt) }; if (note.trim()) c.what = note.trim();
+  S.cash.push(c); commit(); return true;
+}
+// Correcting an entry that was written by hand. `id` and not the entry itself, because S may have been loaded again meanwhile.
+const handEntry = (id, was) => { const c = S.cash.find(x => x._id === id); return c && byHand(c) && !stale(c, was) ? c : c && byHand(c) ? null : (toast('This entry is not here any more.'), null); };
+export function editCash(id, f, was) {
+  if (ownerOnly('Only the owner can change a cash book entry.')) return false;
+  const c = handEntry(id, was), name = clean(f.name), amt = num(f.amt); if (!c) return true; if (!name || !(amt > 0)) return false;
+  Object.assign(c, { name, amt, date: f.date || c.date }); if (f.what.trim()) c.what = f.what.trim(); else delete c.what;
+  commit(); toast('Entry corrected'); return true;
+}
+export function removeCash(id, was) { if (ownerOnly()) return; const c = handEntry(id, was); if (!c) return; S.cash = S.cash.filter(x => x !== c); commit(); toast(`Removed ${c.name}'s entry`); }
+// Udhar from before BBM. Below 0 it is an advance they had with us. 0 takes it away.
+export function setOld(n, amt, phone) {
+  if (ownerOnly('Only the owner can write old udhar.')) return false;
+  const name = spelling(clean(n)), v = num(amt); if (!name) return false;
+  const c = oldOf(name);
+  if (c) { if (v) c.amt = v; else S.cash = S.cash.filter(x => x !== c); } else if (v) S.cash.push({ date: T, type: 'old', cat: 'Old balance', name, amt: v });
+  if (v && cleanPhone(phone)) (lastOrder(name) || oldOf(name)).phone = cleanPhone(phone);
+  commit(); return true;
+}
+// Changes the name on everything the customer has. If the new name already exists, the two khatas become one.
+export function renameCustomer(old, to) {
+  if (ownerOnly('Only the owner can change a customer name.')) return ''; const n = spelling(clean(to)) === old ? clean(to) : spelling(clean(to)); if (!n || n === old) return '';
+  const own = ['Cash sale', 'Khata payment', 'Khata', 'Bought for customer', 'Old balance'], a = oldOf(old), b = oldOf(n);
+  const cash = c => { if (own.includes(c.cat) && c.name === old) c.name = n; else if (c.cat === 'Cement return' && c.name.startsWith(old + ' · ')) c.name = n + c.name.slice(old.length); };
+  if (a && b) { b.amt = num(b.amt) + num(a.amt); S.cash = S.cash.filter(c => c !== a && (c !== b || b.amt)); }
+  allOrders().forEach(o => { if (o.name === old) o.name = n; }); S.cash.forEach(cash); S.cancelled.forEach(c => (c.cash || []).forEach(cash));
+  commit(); return n;
+}
 export function addCash(f, date) {
   const name = clean(f.name), amt = num(f.amt); if (!name || !(amt > 0)) return false;
   const e = { date, type: f.type, cat: f.cat, name, amt }; if (f.cat === 'Khata' && f.what.trim()) e.what = f.what.trim();

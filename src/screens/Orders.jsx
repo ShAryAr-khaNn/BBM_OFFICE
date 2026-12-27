@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { CEM, LOADS, MATS, S, T, daysBack, delivered, isHalf, isLoad, isMgr, khata, loadTxt, longDay, matTxt, nice, rateFor, rateOf, rs, stockData, sum, toast, totals, useStore } from '../lib/state.js';
+import { CEM, LOADS, MATS, S, T, daysBack, delivered, isHalf, isLoad, isMgr, khata, loadTxt, longDay, matTxt, nice, phoneOf, cleanPhone, rateFor, rateOf, rs, stockData, sum, toast, totals, useStore } from '../lib/state.js';
 import { addOrder, restoreOrder } from '../lib/actions.js';
-import { Btn, Choice, DayBar, DayName, Field, Fold, Num, Pick, Table, Text, Tile, toTop, useForm, useKept } from '../components.jsx';
+import { Bal, Btn, Choice, DayBar, DayName, Field, Fold, Num, Pick, Table, Text, Tile, toTop, useForm, useKept } from '../components.jsx';
 import Bill from './Bill.jsx';
 import OrderCard, { paySum } from './OrderCard.jsx';
 
 const kindOf = m => CEM.includes(m) ? 'Bag' : m.startsWith('Block') ? 'Piece' : 'load';
-const blank = () => ({ name: '', mat: 'Bareek rait', load: 'Full Trolley', mat2: 'Crush', qty: 1, rate: rateOf('Bareek rait', 'Full Trolley'), kar: '', notes: '', all: false });
+const blank = () => ({ name: '', phone: '', auto: '', mat: 'Bareek rait', load: 'Full Trolley', mat2: 'Crush', qty: 1, rate: rateOf('Bareek rait', 'Full Trolley'), kar: '', notes: '', all: false });
 const TROLLEY = ['Full Trolley', 'Half Trolley', 'Full Loader', 'Half Loader', 'Half n Half Trolley', 'Half n Half Loader'];
 const GROUPS = [['Rait, crush, mitti', MATS.filter(m => kindOf(m) === 'load')], ['Cement', CEM], ['Blocks', MATS.filter(m => kindOf(m) === 'Piece')]];
 const same = (a, b) => a.trim().replace(/\s+/g, ' ').toLowerCase() === b.toLowerCase();
@@ -17,7 +17,7 @@ function Customer({ v, set, names, choose }) {
   const list = on && !exact ? names.filter(n => n.toLowerCase().includes(q)).sort((a, b) => b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q)).slice(0, 6) : [];
   return <div className="who"><Text label="Customer name" id="o-name" placeholder="Type a name" required v={v} set={set} onFocus={() => setOn(true)} onBlur={() => setOn(false)} />
     {list.length > 0 && <div className="chips" id="o-names">{list.map(n => <button key={n} type="button" onMouseDown={e => e.preventDefault()} onClick={() => choose(n)}>{n}</button>)}</div>}
-    {q && <p className="hint">{!exact ? 'New customer' : k ? <>Khata customer · udhar <b className={'num ' + (k.bal > 0 ? 'bad' : 'ok')}>{rs(k.bal)}</b></> : 'Has bought before, for cash'}</p>}</div>;
+    {q && <p className="hint">{!exact ? 'New customer' : k ? <>Khata customer · {k.bal < 0 ? '' : 'udhar '}<b><Bal n={k.bal} /></b></> : 'Has bought before, for cash'}</p>}</div>;
 }
 
 function NewOrder({ day, after }) {
@@ -28,10 +28,15 @@ function NewOrder({ day, after }) {
   const mat = m => { const k = kindOf(m), l = k !== 'load' ? k : isLoad(f.load) ? f.load : 'Full Trolley'; pick({ mat: m, load: l, all: false, ...(isLoad(l) && isLoad(f.load) ? {} : { qty: isLoad(l) ? 1 : '' }) }); };
   const k = kindOf(f.mat), loads = f.all ? LOADS : k === 'load' ? TROLLEY : [k], cem = stockData().find(x => x.m === f.mat), L = isLoad(f.load);
   const total = Number(f.qty) * Number(f.rate) + Math.max(0, Number(f.kar));
+  const known = names.find(n => same(f.name, n)), old = known ? phoneOf(known) : '', digits = cleanPhone(f.phone);
+  // A number we already have fills in by itself. One that was typed by hand is left alone.
+  const setName = (name, x) => { const n = names.find(y => same(name, y)), auto = n ? phoneOf(n) : ''; set({ name, ...x, ...(!f.phone || f.phone === f.auto ? { phone: auto, auto } : {}) }); };
   const save = e => { e.preventDefault(); const name = names.find(n => same(f.name, n)) || f.name; if (addOrder({ ...f, name }, day)) { toast(`Order added for ${name.trim()} · ${rs(total)}`); reset({ ...blank(), pay: f.pay }); after(); } };
   return <div className="panel"><h2>New order{day !== T && ' for ' + nice(day)}</h2>
     <form className="order" id="of" onSubmit={save}>
-      <Customer v={f.name} set={name => set({ name })} names={names} choose={name => set({ name, ...(khata().some(r => r.name === name) ? { pay: 'Khata' } : {}) })} />
+      <Customer v={f.name} set={name => setName(name)} names={names} choose={name => setName(name, khata().some(r => r.name === name) ? { pay: 'Khata' } : {})} />
+      <div><Text label="Phone number, if any" id="o-phone" type="tel" placeholder="03xx xxxxxxx" v={f.phone} set={phone => set({ phone })} />
+        {digits && digits.length < 10 ? <p className="hint bad">This number looks too short.</p> : old && digits && digits !== old && <p className="hint bad">This changes the number of {known}. It was {old}. If this is another person, write a different name.</p>}</div>
       <div className="mats" id="o-mat">{GROUPS.map(([g, list]) => <Choice key={g} label={g} v={f.mat} set={mat} list={list.map(m => [m, m.replace(/^Block | cement$/g, '')])} />)}</div>
       <div><Choice label="Load" id="o-load" v={f.load} set={load} list={loads.map(l => [l, l === 'Bag' ? 'Bags' : l === 'Piece' ? 'Pieces' : l])} />
         {!f.all && <button type="button" className="link" onClick={() => set({ all: true })}>Other kind of load</button>}</div>

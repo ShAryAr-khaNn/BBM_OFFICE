@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { DRIVERS, LOADS, MATS, OWNV, S, VEH, amount, blockMax, cemFor, delivered, isHalf, isLdr, isLoad, isMgr, ldrFor, loadTxt, matTxt, nice, ordLocked, rateFor, retd, rs, tripLocked, unit, vehPick } from '../lib/state.js';
+import { DRIVERS, LOADS, MATS, OWNV, S, VEH, amount, blockMax, cemFor, delivered, isHalf, isLdr, isLoad, isMgr, ldrFor, loadTxt, matTxt, nice, ordLocked, phoneOf, rateFor, retd, rs, tripLocked, unit, vehPick } from '../lib/state.js';
 import { cancelOrder, deliver, editOrder, editTrip, removeReturn, removeTrip, returnBags, selfPick, snap, switchPay } from '../lib/actions.js';
 import { billDay, billOrder } from '../lib/bill.js';
+import { NameForm, Phone, PhoneForm } from './Phone.jsx';
 import { Btn, Check, Num, Pick, Sure, Text, X, useForm } from '../components.jsx';
 
 function DeliverForm({ o, day, done }) {
@@ -33,6 +34,7 @@ function EditForm({ o, close }) {
     <Num label="Karaya (Rs)" placeholder="0" v={f.kar} set={kar => set({ kar })} />
     <Text wide label="Additional information" v={f.notes} set={notes => set({ notes })} />
     <Btn onClick={() => { editOrder(o.id, f, was); close(); }}>Save changes</Btn><Btn ghost onClick={close}>Close</Btn>
+    {f.name.trim() !== o.name && <p className="note wide bad">Only this order goes to {f.name.trim() || '…'}. The other orders and payments stay with {o.name}. To correct the name everywhere, use More › Change customer name.</p>}
     {dv > 0 && <p className="note wide">{dv} already delivered, so quantity can't go below {dv}. To change the vehicle of a trip, tap Change next to that trip.</p>}
   </div>;
 }
@@ -61,7 +63,7 @@ export default function OrderCard({ o, day, open, setOpen, showBill }) {
   const is = k => open === o.id + '|' + k, show = k => setOpen(o.id + '|' + k), close = () => setOpen(null);
   const sameDay = S.orders.filter(x => x.name === o.name && x.date === o.date).length;
   return <article className="card">
-    <div className="hd"><div><h3>{o.name}</h3><div className="what">{matTxt(o)} · {loadTxt(o)} <span className="num">× {o.qty}</span></div></div>
+    <div className="hd"><div><h3>{o.name}</h3><div className="what">{matTxt(o)} · {loadTxt(o)} <span className="num">× {o.qty}</span></div><Phone name={o.name} /></div>
       <div className="amt"><b className="num">{rs(amount(o))}</b><span className={'pill ' + (o.pay === 'Khata' ? 'k' : 'c')}>{o.pay}</span></div></div>
     {L && o.qty <= 12 ? <div className="bar">{Array.from({ length: o.qty }, (_, i) => <i key={i} style={{ background: i < d ? 'var(--acc)' : 'transparent' }} />)}</div>
       : <div className="bar cont"><i style={{ width: Math.min(100, d / o.qty * 100) + '%' }} /></div>}
@@ -75,6 +77,8 @@ export default function OrderCard({ o, day, open, setOpen, showBill }) {
     {rt > 0 && <ul className="trips">{o.rets.map((r, i) => <li key={i}><span><b className="bad">{r.q} bags returned</b> · {rs(r.q * o.rate)} {o.pay === 'Khata' ? 'cut from khata' : 'given back in cash'}</span><span>{nice(r.date)}{!isMgr() && <> <X label="Remove return" onClick={() => removeReturn(o, r)} /></>}</span></li>)}</ul>}
     {is('deliver') && !done && <DeliverForm o={o} day={day} done={close} />}
     {is('edit') && <EditForm o={o} close={close} />}
+    {is('name') && <NameForm name={o.name} close={close} />}
+    {is('phone') && <PhoneForm name={o.name} close={close} />}
     {is('return') && <ReturnForm o={o} day={day} close={close} />}
     <div className="foot">
       {!done && !is('deliver') && <><Btn onClick={() => show('deliver')}>Deliver</Btn>{!L && <Btn ghost onClick={() => { selfPick(o, day); close(); }}>Customer took it</Btn>}</>}
@@ -83,6 +87,8 @@ export default function OrderCard({ o, day, open, setOpen, showBill }) {
     </div>
     {is('more') && <div className="foot more">
       {!lock && <Btn ghost onClick={() => show('edit')}>Edit order</Btn>}
+      <Btn ghost onClick={() => show('phone')}>{phoneOf(o.name) ? 'Change number' : 'Add phone number'}</Btn>
+      {!isMgr() && <Btn ghost onClick={() => show('name')}>Change customer name</Btn>}
       {!lock && <Btn ghost onClick={() => { switchPay(o); close(); }}>Change to {o.pay === 'Cash' ? 'Khata' : 'Cash'}</Btn>}
       {o.load === 'Bag' && d - rt > 0 && <Btn ghost onClick={() => show('return')}>Bags returned</Btn>}
       {sameDay > 1 && <Btn ghost onClick={() => showBill(billDay(o.name, o.date))}>One bill for {sameDay} orders</Btn>}

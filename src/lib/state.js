@@ -118,24 +118,50 @@ const fewBags = c => { const n = c.qty - delivered(c); return c.load === 'Bag' &
 export const cemFor = o => isLoad(o.load) ? S.orders.filter(c => c.name === o.name && c.id !== o.id && fewBags(c)) : [];
 export const ldrFor = c => fewBags(c) ? S.orders.find(o => o.name === c.name && isLoad(o.load) && delivered(o) < o.qty) || null : null;
 export const ordLocked = o => delivered(o) > 0 || o.date < T;
+// A customer's number is kept on their orders; the newest order that has one counts. '' means it was removed.
+const newest = (name, f) => S.orders.filter(o => o.name === name && f(o)).reduce((a, o) => !a || o.id > a.id ? o : a, null);
+export const lastOrder = name => newest(name, () => true);
+export const phoneOf = name => (newest(name, o => o.phone !== undefined) || oldOf(name) || {}).phone || '';
+export const cleanPhone = s => { const t = String(s || '').trim(), d = t.replace(/\D/g, ''); return d && (t.startsWith('+') ? '+' : '') + d; };
+export const waNo = p => p.replace(/^\+|^00/, '').replace(/^0/, '92');   // 0300... becomes 92300...
 export const tripLocked = t => t.date < T;
 
 /* ---------- khata and cash ---------- */
 export const isBought = c => c.cat === 'Khata' || c.cat === 'Bought for customer';
+// Udhar (or advance, below 0) from before BBM was used. It sits with the cash entries but never moves cash: its type is neither in nor out.
+export const isOld = c => c.type === 'old';
+export const oldOf = name => S.cash.find(c => isOld(c) && c.name === name);
+// Written by hand in the Cash book, so it can be corrected there. The rest belong to an order, a salary, a week or a company payment.
+export const byHand = c => ['Khata payment', 'Other wasool', 'Other kharch', 'Advance'].includes(c.cat) || isBought(c) || (['Salary', 'Trip pay'].includes(c.cat) && !/ \(.+\)$/.test(c.name));
 export function khata() {
-  const m = {}, of = n => m[n] || (m[n] = { taken: 0, paid: 0, pend: 0 });
+  const m = {}, of = n => m[n] || (m[n] = { taken: 0, paid: 0, pend: 0, old: 0 });
   S.orders.filter(o => o.pay === 'Khata').forEach(o => { const k = of(o.name); k.taken += amount(o) - retd(o) * o.rate; k.pend += (o.qty - delivered(o)) * o.rate; });
-  S.cash.forEach(c => { if (c.cat === 'Khata payment') of(c.name).paid += Number(c.amt); else if (isBought(c)) of(c.name).taken += Number(c.amt); });
+  S.cash.forEach(c => { if (isOld(c)) { const k = of(c.name), n = Number(c.amt); k.old = n; if (n < 0) k.paid -= n; else k.taken += n; } else if (c.cat === 'Khata payment') of(c.name).paid += Number(c.amt); else if (isBought(c)) of(c.name).taken += Number(c.amt); });
   return Object.entries(m).map(([name, v]) => ({ name, ...v, bal: v.taken - v.paid })).sort((a, b) => b.bal - a.bal);
 }
+// Everything on one khata, oldest first, with the udhar after each line. The last line always equals khata()'s bal.
+export function ledger(name) {
+  const a = [], add = (date, rank, amt, x) => a.push({ date, rank, amt, ...x }), old = oldOf(name);
+  if (old) add('', 0, Number(old.amt), { c: old });
+  S.orders.filter(o => o.name === name && o.pay === 'Khata').forEach(o => { add(o.date, 1, amount(o), { o }); (o.rets || []).forEach(r => add(r.date, 2, -r.q * o.rate, { o, r })); });
+  S.cash.filter(c => c.name === name && (isBought(c) || c.cat === 'Khata payment')).forEach(c => add(c.date, isBought(c) ? 1 : 3, (isBought(c) ? 1 : -1) * Number(c.amt), { c }));
+  let bal = 0;
+  return a.sort((x, y) => x.date.localeCompare(y.date) || x.rank - y.rank).map(x => ({ ...x, bal: bal += x.amt }));
+}
+// The khata between two dates, both included; an empty date means no limit. `open` is the udhar just before it, `end` the udhar at its close.
+export function period(name, from = '', to = '') {
+  const all = ledger(name), before = from ? all.filter(x => x.date < from) : [], rows = all.filter(x => (!from || x.date >= from) && (!to || x.date <= to)), last = a => a.length ? a[a.length - 1].bal : 0;
+  const open = last(before), paid = -sum(rows.filter(x => x.amt < 0 && !x.r), x => x.amt), end = rows.length ? last(rows) : open;
+  return { rows, open, paid, added: end - open + paid, end };
+}
 export const sumCash = (t, d) => sum(S.cash.filter(c => c.type === t && c.date === d), c => c.amt);
-export const openOn = d => Number(S.opening || 0) + sum(S.cash.filter(c => c.date < d), c => (c.type === 'in' ? 1 : -1) * Number(c.amt));
+export const openOn = d => Number(S.opening || 0) + sum(S.cash.filter(c => c.date < d && !isOld(c)), c => (c.type === 'in' ? 1 : -1) * Number(c.amt));
 export function totals() {
   return {
     today: S.orders.filter(o => o.date === T).length,
     pend: sum(S.orders, o => isLoad(o.load) ? Math.max(0, o.qty - delivered(o)) : (delivered(o) < o.qty ? 1 : 0)),
     hand: openOn(T) + sumCash('in', T) - sumCash('out', T),
-    udhar: sum(khata(), k => k.bal)
+    udhar: sum(khata(), k => Math.max(0, k.bal))   // advances are not taken off someone else's udhar
   };
 }
 

@@ -1,4 +1,4 @@
-import{S,T,khata,retd}from'./state.js';
+import{S,T,khata,period,retd}from'./state.js';
 /* ---------- Bills (Urdu) ---------- */
 const URM={'Bareek rait':'باریک ریت','Moti rait':'موٹی ریت','Crush':'کرش','Mitti':'مٹی','Malba':'ملبہ','Pain':'پین','Bestway cement':'بیسٹ وے سیمنٹ','Cherat cement':'چراٹ سیمنٹ'};
 const URL2={'Half Trolley':'آدھی ٹرالی','Full Trolley':'پوری ٹرالی','Half Loader':'آدھا لوڈر','Full Loader':'پورا لوڈر','Half n Half Trolley':'ہاف اینڈ ہاف ٹرالی','Half n Half Loader':'ہاف اینڈ ہاف لوڈر','Bag':'بوری','Piece':'عدد'};
@@ -9,17 +9,20 @@ const itemUr=o=>{if(String(o.load).startsWith('Half n Half')&&o.mat2)return 'آ�
 function orderRows(o,withDate){const p=withDate?dmy(o.date)+' · ':'';const r=[{d:p+itemUr(o),q:o.qty,r:o.rate,a:o.qty*o.rate}];if(Number(o.kar))r.push({d:p+'کرایہ',q:'',r:'',a:Number(o.kar)});const rt=retd(o);if(rt)r.push({d:p+'واپس بوریاں',q:rt,r:o.rate,a:-rt*o.rate});return r}
 const rsum=r=>r.reduce((s,x)=>s+Number(x.a),0);
 const balOf=n=>(khata().find(r=>r.name===n)||{bal:0}).bal;
-export function billOrder(o){const rows=orderRows(o);const t=[['کل رقم',rsum(rows),1]];if(o.pay==='Khata')t.push(['کھاتہ میں کل بقایا',balOf(o.name)]);return {kind:'بل',no:o.id,name:o.name,date:o.date,rows,tot:t,pay:o.pay==='Cash'?'نقد':'کھاتہ',file:'Bill '+o.id+' '+o.name}}
+const balRow=n=>{const v=balOf(n);return v<0?['کھاتہ میں ایڈوانس',-v]:['کھاتہ میں کل بقایا',v]};
+export function billOrder(o){const rows=orderRows(o);const t=[['کل رقم',rsum(rows),1]];if(o.pay==='Khata')t.push(balRow(o.name));return {kind:'بل',no:o.id,name:o.name,date:o.date,rows,tot:t,pay:o.pay==='Cash'?'نقد':'کھاتہ',file:'Bill '+o.id+' '+o.name}}
 export function billDay(name,date){const os=S.orders.filter(o=>o.name===name&&o.date===date);const rw=a=>[].concat(...a.map(o=>orderRows(o)));const rows=rw(os),ks=os.filter(o=>o.pay==='Khata'),cs=os.filter(o=>o.pay==='Cash'),t=[];
-  if(ks.length&&cs.length)t.push(['نقد',rsum(rw(cs))],['کھاتہ',rsum(rw(ks))]);t.push(['کل رقم',rsum(rows),1]);if(ks.length)t.push(['کھاتہ میں کل بقایا',balOf(name)]);
+  if(ks.length&&cs.length)t.push(['نقد',rsum(rw(cs))],['کھاتہ',rsum(rw(ks))]);t.push(['کل رقم',rsum(rows),1]);if(ks.length)t.push(balRow(name));
   return {kind:'بل',no:'',name,date,rows,tot:t,pay:!ks.length?'نقد':!cs.length?'کھاتہ':'نقد + کھاتہ',file:'Bill '+name+' '+date}}
-export function billKhata(name){const it=[];S.orders.filter(o=>o.name===name&&o.pay==='Khata').forEach(o=>orderRows(o,true).forEach(r=>it.push({...r,k:o.date})));
-  S.cash.filter(c=>(c.cat==='Khata'||c.cat==='Bought for customer')&&c.name===name).forEach(c=>it.push({d:dmy(c.date)+' · '+(c.what||'خریداری'),q:'',r:'',a:Number(c.amt),k:c.date}));
-  it.sort((a,b)=>a.k.localeCompare(b.k));
-  const pays=S.cash.filter(c=>c.cat==='Khata payment'&&c.name===name).sort((a,b)=>a.date.localeCompare(b.date)).map(c=>({d:dmy(c.date)+' · وصولی',q:'',r:'',a:-Number(c.amt)}));
-  const tk=rsum(it),pd=-rsum(pays);
-  return {kind:'کھاتہ اسٹیٹمنٹ',no:'',name,date:T,rows:it.concat(pays),tot:[['کل رقم',tk],['کل وصولی',pd],['بقایا',tk-pd,1]],pay:'',file:'Khata '+name+' '+T}}
-function paidify(b){const big=(b.tot.find(r=>r[2])||b.tot[b.tot.length-1])[1];let tot;if(b.kind==='کھاتہ اسٹیٹمنٹ'){const tk=b.tot[0][1];tot=[['کل رقم',tk],['کل وصولی',tk],['بقایا',0,1]]}else{tot=b.tot.filter(r=>r[2]||r[0]==='نقد'||r[0]==='کھاتہ').concat([['وصول شدہ',big],['بقایا',0]])}return {...b,kind:b.kind==='بل'?'رسید':b.kind,tot,pay:b.pay?'ادا شدہ':'',paid:1}}
+export function billKhata(name,from='',to=''){const rows=[],p0=period(name,from,to),tk=p0.added,pd=p0.paid,bal=p0.end,cut=from||(to&&to<T);
+  if(from)rows.push({d:dmy(from)+' سے پہلے کا '+(p0.open<0?'ایڈوانس':'بقایا'),q:'',r:'',a:p0.open,b:p0.open});
+  p0.rows.forEach(({o,r,c,date,amt,bal})=>{const p=date?dmy(date)+' · ':'',last=a=>{a[a.length-1].b=bal;rows.push(...a)};
+    if(r)last([{d:p+'واپس بوریاں · '+urM(o.mat),q:r.q,r:o.rate,a:amt}]);
+    else if(o)last([{d:p+itemUr(o),q:o.qty,r:o.rate,a:o.qty*o.rate}].concat(Number(o.kar)?[{d:p+'کرایہ',q:'',r:'',a:Number(o.kar)}]:[]));
+    else last([{d:!date?(amt<0?'سابقہ ایڈوانس':'سابقہ بقایا'):p+(c.cat==='Khata payment'?'وصولی'+(c.what?' · '+c.what:''):c.what||'خریداری'),q:'',r:'',a:amt}])});
+  const till=to&&to<T?' ('+dmy(to)+' تک)':'',end=dmy(to||T),span=from?dmy(from)+' سے '+end+' تک':cut?end+' تک':'';
+  return {kind:'کھاتہ اسٹیٹمنٹ',no:'',name,date:T,rows,bal:1,span,due:p0.open+tk,tot:[...(from?[[p0.open<0?'پچھلا ایڈوانس':'پچھلا بقایا',Math.abs(p0.open)]]:[]),['کل رقم',tk],['کل وصولی',pd],[(bal<0?'ایڈوانس جمع':'بقایا')+till,Math.abs(bal),1]],pay:'',file:'Khata '+name+' '+(cut?(from||'start')+' to '+(to||T):T)}}
+function paidify(b){const big=(b.tot.find(r=>r[2])||b.tot[b.tot.length-1])[1];let tot;if(b.kind==='کھاتہ اسٹیٹمنٹ'){const tk=b.due;tot=[['کل رقم',tk],['کل وصولی',tk],['بقایا',0,1]]}else{tot=b.tot.filter(r=>r[2]||r[0]==='نقد'||r[0]==='کھاتہ').concat([['وصول شدہ',big],['بقایا',0]])}return {...b,kind:b.kind==='بل'?'رسید':b.kind,tot,pay:b.pay?'ادا شدہ':'',paid:1}}
 const BLUE='#2f3a9c',FN='"Noto Nastaliq Urdu",serif',FB='"Noto Naskh Arabic","Noto Nastaliq Urdu",serif';
 export const SS={on:true,sign:'',stamp:'none'};try{Object.assign(SS,JSON.parse(localStorage.getItem('bbm-ss'))||{})}catch(e){}
 if(SS.stamp==='auto')SS.stamp='none';
@@ -58,18 +61,20 @@ export async function drawBill(b,narrow,paid){
     const bf='700 '+f+'px '+FB,nf='400 '+f+'px '+FB,rl=f*1.75;
     y+=rl;tx(b.kind+(b.no?' نمبر '+b.no:''),W-P,y,bf,BLUE);tx('تاریخ: '+dmy(b.date),P,y,nf,'#111','left');
     y+=rl;tx('نام: '+b.name,W-P,y,bf,'#111');if(b.pay)tx('ادائیگی: '+b.pay,P,y,nf,'#111','left');
+    if(b.span){y+=rl;tx('مدت: '+b.span,W-P,y,nf,'#111')}
     y+=f*0.8;hl(y,BLUE,2);
-    const cw=narrow?[0.42,0.14,0.2,0.24]:[0.5,0.13,0.17,0.2],xs=[];let cx=W-P;cw.forEach(p=>{xs.push(cx);cx-=p*bw});
-    const ctr=i=>xs[i]-cw[i]*bw/2,amX=xs[3]-(narrow?4:10)-0,amR=P+cw[3]*bw-(narrow?2:6);
-    y+=rl;tx('تفصیل',xs[0],y,bf,BLUE);tx('تعداد',ctr(1),y,bf,BLUE,'center');tx('ریٹ',ctr(2),y,bf,BLUE,'center');tx('رقم',amR,y,bf,BLUE,'right');
+    const wb=b.bal&&!b.paid,cw=wb?(narrow?[0.34,0.1,0.14,0.21,0.21]:[0.4,0.1,0.14,0.18,0.18]):narrow?[0.42,0.14,0.2,0.24]:[0.5,0.13,0.17,0.2],xs=[];let cx=W-P;cw.forEach(p=>{xs.push(cx);cx-=p*bw});
+    const ctr=i=>xs[i]-cw[i]*bw/2,amX=xs[3]-(narrow?4:10)-0,amR=xs[3]-(narrow?2:6),blR=wb?xs[4]-(narrow?2:6):0;
+    y+=rl;tx('تفصیل',xs[0],y,bf,BLUE);tx('تعداد',ctr(1),y,bf,BLUE,'center');tx('ریٹ',ctr(2),y,bf,BLUE,'center');tx('رقم',amR,y,bf,BLUE,'right');if(wb)tx('بقایا',blR,y,bf,BLUE,'right');
     y+=f*0.7;hl(y,BLUE,1.5);
-    const nfL='400 '+f+'px Inter,Arial,sans-serif';
+    const nfL='400 '+(wb&&narrow?19:f)+'px Inter,Arial,sans-serif';
     b.rows.forEach(r=>{const ls=wrap(r.d,nf,cw[0]*bw-(narrow?8:16));const y0=y;
       ls.forEach((l,i)=>tx(l,xs[0],y0+rl*(i+1)-f*0.2,nf,'#111'));
       const by=y0+rl-f*0.2;
       if(r.q!=='')tx(n0(r.q),ctr(1),by,nfL,'#111','center','ltr');
       if(r.r!=='')tx(n0(r.r),ctr(2),by,nfL,'#111','center','ltr');
       tx((r.a<0?'−':'')+n0(Math.abs(r.a)),amR,by,nfL,r.a<0?'#b3261e':'#111','right','ltr');
+      if(wb&&r.b!==undefined)tx((r.b<0?'−':'')+n0(Math.abs(r.b)),blR,by,nfL,'#111','right','ltr');
       y=y0+rl*ls.length+f*0.45;hl(y,'#c9cde6',1)});
     y+=f*0.4;const yS=y;
     b.tot.forEach(([lab,v,big])=>{y+=rl*(big?1.15:1);const lf=big?'700 '+Math.round(f*1.15)+'px '+FB:nf,vf=(big?'700 ':'600 ')+Math.round(big?f*1.15:f)+'px Inter,Arial,sans-serif';

@@ -195,3 +195,11 @@ summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-rad
 .top>div:first-child{flex:1 1 0}
 @media(max-width:860px){.when{max-width:60%}}
 @media(min-width:861px){.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}.kpi b{font-size:clamp(19px,2vw,28px)}}
+.phone{display:inline-flex;flex-wrap:wrap;gap:4px 16px;align-items:center}.phone a{color:var(--ink);font-weight:600;font-size:15px;min-height:36px;display:inline-flex;align-items:center}
+.hint.wide{margin:0}.stack td[colspan] .dform{text-align:left}
+.dates{display:grid;gap:10px;margin-bottom:6px}.dates .form{max-width:420px}
+.who1{font-size:inherit;font-weight:600}.who1::after,.drop span>b::after{content:"";display:inline-block;width:6px;height:6px;margin:0 0 3px 9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}.who1[aria-expanded=true]::after,.drop[aria-expanded=true] span>b::after{transform:rotate(-135deg);margin-bottom:0}
+tr.in td{background:var(--soft);font-size:15px}tr.in td:first-child{padding-left:20px}
+.two:has(.side1){align-items:start}
+.drop{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:0;border:0;background:none;text-align:left;cursor:pointer}
+.drop span>b{display:block;font:700 22px/1.2 Archivo,sans-serif}.drop>b{font:800 22px/1.2 Archivo,sans-serif}.drop[aria-expanded=true]{margin-bottom:8px}

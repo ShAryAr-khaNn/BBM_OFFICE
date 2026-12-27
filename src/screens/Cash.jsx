@@ -1,6 +1,8 @@
-import { DRV, S, STAFF, T, daysBack, isBought, khata, longDay, nice, openOn, rs, sum, sumCash, toast, useStore } from '../lib/state.js';
+import { useState } from 'react';
+import { DRV, S, STAFF, T, byHand, daysBack, isBought, isMgr, isOld, khata, longDay, nice, openOn, rs, sum, sumCash, toast, useStore } from '../lib/state.js';
+import EntryForm from './Entry.jsx';
 import { addCash } from '../lib/actions.js';
-import { Choice, DayBar, DayName, Fold, Help, Num, Pick, Table, Text, Tile, toTop, useForm, useKept } from '../components.jsx';
+import { Btn, Choice, DayBar, DayName, Fold, Help, Num, Pick, Table, Text, Tile, toTop, useForm, useKept } from '../components.jsx';
 
 const CATS = { in: ['Khata payment', 'Other wasool'], out: ['Other kharch', 'Khata', 'Advance', 'Salary', 'Trip pay'] };
 function namesFor(cat) {
@@ -24,8 +26,29 @@ function Entry({ day }) {
     <button className="btn" type="submit">Save entry</button></form>
     <Help>Cash orders and khata payments land here by themselves as wasool. A Wasool marked Khata payment here is also cut from that customer's khata. A Kharch marked Khata is something we bought for them that isn't our material: the cash goes out here and the same amount is added to their khata. An Advance is cut from that person's salary.</Help></div>;
 }
-const Side = ({ title, list }) => <div className="panel"><h2>{title}</h2><Table>{list.map(c => <tr key={c._id}><td>{c.name}<br /><small>{c.cat}{c.what ? ' · ' + c.what : ''}{isBought(c) ? ' · added to khata' : ''}</small></td><td className="r num">{rs(c.amt)}</td></tr>)}
-  {!list.length && <tr><td>Nothing yet</td></tr>}<tr className="tot"><td>Total</td><td className="r num">{rs(sum(list, c => c.amt))}</td></tr></Table></div>;
+// One line for each person on a day. A worker and a customer with the same name stay apart.
+const STAFFCAT = ['Salary', 'Advance', 'Trip pay'], BUYER = ['Cash sale', 'Khata payment', 'Khata', 'Bought for customer', 'Cement return'];
+function people(list) {
+  const m = new Map();
+  list.forEach(c => {
+    const staff = STAFFCAT.includes(c.cat), who = staff ? c.name.replace(/ \(.+\)$/, '') : c.cat === 'Cement return' ? c.name.split(' · ')[0] : c.name;
+    const key = (staff ? 'staff|' : BUYER.includes(c.cat) ? 'buyer|' : c.cat + '|') + who; if (!m.has(key)) m.set(key, { key, who, all: [] }); m.get(key).all.push(c);
+  });
+  return [...m.values()];
+}
+const detail = c => c.cat + (c.what ? ' · ' + c.what : '') + (isBought(c) ? ' · added to khata' : '');
+// "Salary Rs 12,000 · Advance Rs 3,224 (3 times)"
+const parts = all => [...new Set(all.map(c => c.cat))].map(k => { const a = all.filter(c => c.cat === k); return k + ' ' + rs(sum(a, c => c.amt)) + (a.length > 1 ? ` (${a.length} times)` : ''); }).join(' · ');
+// Closed, a side shows only its total. Open, it lists the people, and each person opens to their entries.
+function Side({ title, c, list }) {
+  const [show, setShow] = useKept('side' + title, false), [open, setOpen] = useState(null), [edit, setEdit] = useState(null), all = people(list);
+  const row = c => edit === c._id ? <tr key={c._id}><td colSpan="2"><EntryForm c={c} close={() => setEdit(null)} /></td></tr>
+    : <tr key={c._id} className="in"><td>{detail(c)}{/ \(.+\)$/.test(c.name) && <small> {c.name.match(/ (\(.+\))$/)[1]}</small>}</td><td className="r num">{rs(c.amt)}{!isMgr() && byHand(c) && <> <Btn ghost className="sm" onClick={() => setEdit(c._id)}>Change</Btn></>}</td></tr>;
+  return <div className="panel side1"><button type="button" className="drop" aria-expanded={show} onClick={() => setShow(!show)}><span><b>{title}</b><small>{all.length ? all.length + (all.length === 1 ? ' name' : ' names') : 'Nothing yet'}</small></span><b className={'num ' + c}>{rs(sum(list, c => c.amt))}</b></button>
+    {show && all.length > 0 && <Table>{all.flatMap(g => [
+      <tr key={g.key} className="go" onClick={() => setOpen(open === g.key ? null : g.key)}><td><button type="button" className="namebtn who1" aria-expanded={open === g.key}>{g.who}</button><small>{g.all.length === 1 ? detail(g.all[0]) : parts(g.all)}</small></td><td className="r num"><b>{rs(sum(g.all, c => c.amt))}</b></td></tr>,
+      ...(open === g.key ? g.all.map(row) : [])])}</Table>}</div>;
+}
 
 export default function Cash() {
   useStore();
@@ -34,8 +57,8 @@ export default function Cash() {
     <div className="panel"><div className="mb"><DayBar title={day === T ? 'Today' : longDay(day)} day={day} set={setDay} /></div>
       <div className="kpis" style={{ margin: 0 }}><Tile box="kpi flat" v={rs(op)} t="opening (day before's closing)" /><Tile box="kpi flat" c="ok" v={'+ ' + rs(wi)} t="wasool" /><Tile box="kpi flat" c="bad" v={'− ' + rs(wo)} t="kharch" /><Tile box="kpi flat" v={rs(op + wi - wo)} t="closing, carried to next day" /></div></div>
     <Entry day={day} />
-    <div className="two mt"><Side title="Wasool" list={on('in')} /><Side title="Kharch" list={on('out')} /></div>
-    <Fold title="Record of every day"><Table head={['Day', '>Opening', '>Wasool', '>Kharch', '>Closing']}>{daysBack(S.cash.reduce((m, c) => c.date < m ? c.date : m, T), 370).map(d => { const o = openOn(d), i = sumCash('in', d), x = sumCash('out', d);
+    <div className="two mt"><Side title="Wasool" c="ok" list={on('in')} /><Side title="Kharch" c="bad" list={on('out')} /></div>
+    <Fold title="Record of every day"><Table head={['Day', '>Opening', '>Wasool', '>Kharch', '>Closing']}>{daysBack(S.cash.reduce((m, c) => c.date < m && !isOld(c) ? c.date : m, T), 370).map(d => { const o = openOn(d), i = sumCash('in', d), x = sumCash('out', d);
       return <tr key={d} className={'go' + (d === day ? ' cur' : '')} onClick={() => { setDay(d); toTop(); }}><td><DayName d={d} /></td><td className="r num">{rs(o)}</td><td className="r num ok">{i ? rs(i) : '–'}</td><td className="r num bad">{x ? rs(x) : '–'}</td><td className="r num"><b>{rs(o + i - x)}</b></td></tr>; })}</Table>
       <p className="note">Tap a day to see its wasool and kharch. Each day's closing is the next day's opening.</p></Fold>
   </>;

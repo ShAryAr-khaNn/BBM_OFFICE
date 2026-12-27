@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { T, isFri, nice, shift } from './lib/state.js';
+import { T, isFri, nice, rs, shift } from './lib/state.js';
 
 // Like useState, but the value is still there when you come back to the tab.
 const kept = new Map();
@@ -61,3 +61,5 @@ export const Fold = ({ title, children, ...p }) => <details className="fold pane
 // One choice out of a few, all of them visible. `list` is like Pick's.
 export const Choice = ({ label, v, set, list, className = '', id }) => <div className={'choice ' + className} id={id} role="group" aria-label={label}><span className="lbl">{label}</span>
   <div>{list.map(x => Array.isArray(x) ? x : [x, x]).map(([k, t]) => <button key={k} type="button" data-k={k} aria-pressed={v === k} onClick={() => set(k)}>{t}</button>)}</div></div>;
+// A khata balance: udhar in red, money they have with us in green.
+export const Bal = ({ n }) => <span className={'num ' + (n > 0 ? 'bad' : 'ok')}>{n < 0 ? rs(-n) + ' advance' : rs(n)}</span>;
