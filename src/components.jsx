@@ -14,6 +14,11 @@ export const Field = ({ label, className, children }) => <label className={class
 export const Text = ({ label, v, set, wide, ...p }) => <Field label={label} className={wide ? 'wide' : undefined}><input autoComplete="off" value={v} onChange={e => set(e.target.value)} {...p} /></Field>;
 export const Num = p => <Text type="number" min="0" {...p} />;
 export const DateIn = p => <Text type="date" max={T} {...p} />;
+// A date that is saved as soon as it is a real one, so typing a year digit by digit saves nothing in between.
+export function DaySave({ v, set, ...p }) {
+  const [d, put] = useState(v); useEffect(() => put(v), [v]);
+  return <DateIn v={d} set={x => { put(x); if (x >= '2000' && x !== v) set(x > T ? T : x); }} {...p} />;
+}
 // `list` holds names, or [value, text] pairs. A chosen value that has left the list is still shown.
 export function Pick({ label, v, set, list, ...p }) {
   const all = list.map(x => Array.isArray(x) ? x : [x, x]); if (v && !all.some(([k]) => k === v)) all.push([v, v]);
@@ -64,6 +69,6 @@ export const Choice = ({ label, v, set, list, className = '', id }) => <div clas
   <div>{list.map(x => Array.isArray(x) ? x : [x, x]).map(([k, t]) => <button key={k} type="button" data-k={k} aria-pressed={v === k} onClick={() => set(k)}>{t}</button>)}</div></div>;
 // A khata balance: udhar in red, money they have with us in green.
 export const Bal = ({ n }) => <span className={'num ' + (n > 0 ? 'bad' : 'ok')}>{n < 0 ? rs(-n) + ' advance' : rs(n)}</span>;
-// True on a phone-sized screen, and follows the window when it changes.
-const small = matchMedia('(max-width:700px)');
+// True on a phone or tablet, and follows the window when it changes.
+const small = matchMedia('(max-width:1080px)');
 export const usePhone = () => useSyncExternalStore(f => { small.addEventListener('change', f); return () => small.removeEventListener('change', f); }, () => small.matches);

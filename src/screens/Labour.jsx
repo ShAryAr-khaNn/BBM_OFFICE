@@ -4,7 +4,7 @@ import { labourBack, labourLeft, removeLabour, saveLabour, snap } from '../lib/a
 import { Btn, DateIn, Help, Num, Pick, Text, useForm } from '../components.jsx';
 
 const job = l => JOBS[l.job].split(' (')[0];
-const payTxt = l => (l.sal ? rs(S.salary[l.n]) + '/month + ' : '') + (S.tripRate[l.n] ? rs(S.tripRate[l.n]) + (l.job === 'Bucket' ? '/trolley' : '/trip') : 'trip rate not set');
+const payTxt = l => (l.sal ? rs(S.salary[l.n]) + '/month + ' : '') + (l.job === 'Own loader' ? 'gets the karaya of his trips' : S.tripRate[l.n] ? rs(S.tripRate[l.n]) + (l.job === 'Bucket' ? '/trolley' : '/trip') : 'trip rate not set');
 
 function Form({ l, close, say }) {
   const [was] = useState(() => l && snap(l)), old = l ? l.n : '';
@@ -15,9 +15,9 @@ function Form({ l, close, say }) {
     {f.job === 'Driver' && <Pick label="Vehicle he drives" id="l-veh" v={f.veh} set={veh => set({ veh })} list={[['', 'No fixed vehicle (any)'], ...OWNV]} />}
     <Pick label="Pay" id="l-sal" v={f.sal} set={sal => set({ sal })} list={[['1', 'Salary + trip money'], ['0', 'Trip money only']]} />
     {f.sal === '1' && <Num label="Monthly salary (Rs)" id="l-salary" v={f.salary} set={salary => set({ salary })} />}
-    <Num label="Rate per trip (Rs)" id="l-rate" v={f.rate} set={rate => set({ rate })} /><DateIn label="Started on" id="l-from" v={f.from} set={from => set({ from })} />
+    {f.job !== 'Own loader' && <Num label="Rate per trip (Rs)" id="l-rate" v={f.rate} set={rate => set({ rate })} />}<DateIn label="Started on" id="l-from" v={f.from} set={from => set({ from })} />
     <button className="btn" type="submit">{l ? 'Save changes' : 'Add labour'}</button><Btn ghost onClick={close}>Close</Btn>
-    <p className="note wide">Vehicle is only for drivers. Giving a vehicle to someone takes it off whoever had it before. For the bucket job, the rate is per trolley filled.{l && ' Changing the name also changes it in all old trips, advances and salary records.'}</p></form>;
+    <p className="note wide">Vehicle is only for drivers. Giving a vehicle to someone takes it off whoever had it before. For the bucket job, the rate is per trolley filled. Someone with his own loader gets the karaya, so he has no trip rate.{l && ' Changing the name also changes it in all old trips, advances and salary records.'}</p></form>;
 }
 function Left({ l, close, say }) {
   const [d, set] = useState(T);

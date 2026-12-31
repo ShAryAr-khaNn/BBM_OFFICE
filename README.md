@@ -6,7 +6,7 @@ React 18 + Vite app. Data aur login Supabase par (online), ya Docker mein (apne 
 
 | File | Kaam |
 |---|---|
-| `src/screens/` | 10 screens aur Urdu bill |
+| `src/screens/` | Sab screens aur Urdu bill |
 | `src/lib/state.js` | Data aur sara hisaab |
 | `src/lib/actions.js` | Har tabdeeli (order, trip, payment...) |
 | `src/lib/sync.js` | Login, save, refresh, internet band ho to entry rokna |
@@ -15,6 +15,12 @@ React 18 + Vite app. Data aur login Supabase par (online), ya Docker mein (apne 
 | `vercel.json`, `.env.example` | Vercel ki settings |
 | `setup.bat`, `local/setup.ps1` | Client ke Windows PC par ek click setup |
 | `docker-compose.yml`, `Dockerfile`, `start.sh`, `local/` | Docker setup |
+
+## Hisaab ke rules
+- **Karaya 1 load ka** likha jata hai aur trips se zarb hota hai. Cement 200 bags aur block 400 pcs ka 1 load gina jata hai, phir deliver karne par asal trips se khud theek ho jata hai. Jin orders par `kl` nahi (purane), un ka karaya poore order ka hi rehta hai.
+- **Discount** cash entries mein `type: 'disc'` ki line hai. Is se cash nahi hilta: cash order ki wasool ya khata ka udhar kam hota hai.
+- **Apna loader** (job "Own loader") wale ko trip rate nahi, apni trips ka karaya milta hai.
+- **Material ka alag trip rate** `S.tripRate` mein `naam|material` ke naam se hai. **Naya material** `S.rates` mein `kind` ke sath hai.
 
 ## Code par kaam karna
 Node 18 ya naya chahiye (`nvm use`). Pehle `./start.sh` (database), phir:

@@ -14,6 +14,7 @@ import Trips from './screens/Trips.jsx';
 import Salary from './screens/Salary.jsx';
 import Labour from './screens/Labour.jsx';
 import Vehicles from './screens/Vehicles.jsx';
+import TripRates from './screens/TripRates.jsx';
 import Rates from './screens/Rates.jsx';
 import Users from './screens/Users.jsx';
 
@@ -21,8 +22,8 @@ import Users from './screens/Users.jsx';
 const GROUPS = [
   ['Every day', [['orders', 'Roznamcha', 'Orders and deliveries', Orders, 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h5'], ['khata', 'Khata', 'Customers and udhar', Khata, 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 5a3 3 0 0 1 0 6M18 14.5c2 .8 3.5 2.5 3.5 5.5'],
     ['cash', 'Cash book', 'Wasool and kharch', Cash, 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 9v6M18 9v6'], ['trips', 'Weekly trips', 'Driver trips and trip pay', Trips, 'M2 6h12v10H2zM14 10h4l4 3v3h-8M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z']]],
-  ['Cement', [['stock', 'Cement stock', 'Bags in the godown', Stock, 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'], ['supp', 'Company khata', 'Cement bought and paid', Company, 'M4 20V8l6 4V8l6 4V4h4v16zM8 16h2M14 16h2']]],
-  ['Staff', [['salary', 'Salary', 'Salary and advance', Salary, 'M3 7h15v3M3 7v12h18V10H5a2 2 0 0 1-2-2zM17 14.5h.01'], ['labour', 'Labour', 'Add or change workers', Labour, 'M5 13a7 7 0 0 1 14 0zM3 13h18M10 6V4h4v2M8 17c1 2 2.3 3 4 3s3-1 4-3']]],
+  ['Cement', [['stock', 'Cement stock', 'Bags in the godown', Stock, 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'], ['supp', 'Cement khata', 'Cement bought and paid', Company, 'M4 20V8l6 4V8l6 4V4h4v16zM8 16h2M14 16h2']]],
+  ['Staff', [['salary', 'Salary', 'Salary and advance', Salary, 'M3 7h15v3M3 7v12h18V10H5a2 2 0 0 1-2-2zM17 14.5h.01'], ['labour', 'Labour', 'Add or change workers', Labour, 'M5 13a7 7 0 0 1 14 0zM3 13h18M10 6V4h4v2M8 17c1 2 2.3 3 4 3s3-1 4-3'], ['lrates', 'Labour trip rates', 'What each worker gets for a trip', TripRates, 'M5 4h14v16H5zM8 8h8M8 12h3M8 16h3M14 12v4M16 12v4']]],
   ['Setup', [['vehicles', 'Vehicles', 'Trolleys and loaders', Vehicles, 'M7 20a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM18 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM5 12V5h7l2 7h5v3M11 17h4.5'], ['rates', 'Rates', 'Price of each material', Rates, 'M4 4h8l8 8-8 8-8-8zM8.5 8.5h.01'],
     ['users', 'Users', 'Who can log in', Users, 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4.5 3.5-6.5 8-6.5s8 2 8 6.5M18 8h4M20 6v4'],
     ['settings', 'Backup & account', 'Backup and log out', Settings, 'M12 3v11M8 10l4 4 4-4M4 16v4h16v-4']]]

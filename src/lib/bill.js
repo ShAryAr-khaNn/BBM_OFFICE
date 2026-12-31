@@ -1,12 +1,13 @@
-import{S,T,khata,period,retd}from'./state.js';
+import{S,T,discOf,isDisc,karN,karT,khata,period,retd}from'./state.js';
 /* ---------- Bills (Urdu) ---------- */
 const URM={'Bareek rait':'باریک ریت','Moti rait':'موٹی ریت','Crush':'کرش','Mitti':'مٹی','Malba':'ملبہ','Pain':'پین','Bestway cement':'بیسٹ وے سیمنٹ','Cherat cement':'چراٹ سیمنٹ'};
 const URL2={'Half Trolley':'آدھی ٹرالی','Full Trolley':'پوری ٹرالی','Half Loader':'آدھا لوڈر','Full Loader':'پورا لوڈر','Half n Half Trolley':'ہاف اینڈ ہاف ٹرالی','Half n Half Loader':'ہاف اینڈ ہاف لوڈر','Bag':'بوری','Piece':'عدد'};
-const urM=m=>URM[m]||(String(m).startsWith('Block ')?'بلاک '+m.slice(6):m);
+const urM=m=>(S.rates[m]||{}).ur||URM[m]||(String(m).startsWith('Block ')?'بلاک '+m.slice(6):m);
 const dmy=s=>String(s).split('-').reverse().join('-');
 const n0=n=>Math.round(Number(n)||0).toLocaleString('en-US');
 const itemUr=o=>{if(String(o.load).startsWith('Half n Half')&&o.mat2)return 'آدھی '+urM(o.mat)+' آدھی '+urM(o.mat2)+' · '+(o.load.endsWith('Loader')?'لوڈر':'ٹرالی');return urM(o.mat)+(o.mat2?' + '+urM(o.mat2):'')+' · '+(URL2[o.load]||o.load)};
-function orderRows(o,withDate){const p=withDate?dmy(o.date)+' · ':'';const r=[{d:p+itemUr(o),q:o.qty,r:o.rate,a:o.qty*o.rate}];if(Number(o.kar))r.push({d:p+'کرایہ',q:'',r:'',a:Number(o.kar)});const rt=retd(o);if(rt)r.push({d:p+'واپس بوریاں',q:rt,r:o.rate,a:-rt*o.rate});return r}
+const karRow=(o,p)=>karT(o)?[{d:p+'کرایہ',q:o.kl?karN(o):'',r:o.kl?Number(o.kar):'',a:karT(o)}]:[];
+function orderRows(o,withDate){const p=withDate?dmy(o.date)+' · ':'';const r=[{d:p+itemUr(o),q:o.qty,r:o.rate,a:o.qty*o.rate}];r.push(...karRow(o,p));if(o.pay==='Cash'&&discOf(o))r.push({d:p+'رعایت',q:'',r:'',a:-discOf(o)});const rt=retd(o);if(rt)r.push({d:p+'واپس بوریاں',q:rt,r:o.rate,a:-rt*o.rate});return r}
 const rsum=r=>r.reduce((s,x)=>s+Number(x.a),0);
 const balOf=n=>(khata().find(r=>r.name===n)||{bal:0}).bal;
 const balRow=n=>{const v=balOf(n);return v<0?['کھاتہ میں ایڈوانس',-v]:['کھاتہ میں کل بقایا',v]};
@@ -18,10 +19,11 @@ export function billKhata(name,from='',to=''){const rows=[],p0=period(name,from,
   if(from)rows.push({d:dmy(from)+' سے پہلے کا '+(p0.open<0?'ایڈوانس':'بقایا'),q:'',r:'',a:p0.open,b:p0.open});
   p0.rows.forEach(({o,r,c,date,amt,bal})=>{const p=date?dmy(date)+' · ':'',last=a=>{a[a.length-1].b=bal;rows.push(...a)};
     if(r)last([{d:p+'واپس بوریاں · '+urM(o.mat),q:r.q,r:o.rate,a:amt}]);
-    else if(o)last([{d:p+itemUr(o),q:o.qty,r:o.rate,a:o.qty*o.rate}].concat(Number(o.kar)?[{d:p+'کرایہ',q:'',r:'',a:Number(o.kar)}]:[]));
+    else if(o)last([{d:p+itemUr(o),q:o.qty,r:o.rate,a:o.qty*o.rate}].concat(karRow(o,p)));
+    else if(isDisc(c))last([{d:p+'رعایت'+(c.what?' · '+c.what:''),q:'',r:'',a:amt}]);
     else last([{d:!date?(amt<0?'سابقہ ایڈوانس':'سابقہ بقایا'):p+(c.cat==='Khata payment'?'وصولی'+(c.what?' · '+c.what:''):c.what||'خریداری'),q:'',r:'',a:amt}])});
   const till=to&&to<T?' ('+dmy(to)+' تک)':'',end=dmy(to||T),span=from?dmy(from)+' سے '+end+' تک':cut?end+' تک':'';
-  return {kind:'کھاتہ اسٹیٹمنٹ',no:'',name,date:T,rows,bal:1,span,due:p0.open+tk,tot:[...(from?[[p0.open<0?'پچھلا ایڈوانس':'پچھلا بقایا',Math.abs(p0.open)]]:[]),['کل رقم',tk],['کل وصولی',pd],[(bal<0?'ایڈوانس جمع':'بقایا')+till,Math.abs(bal),1]],pay:'',file:'Khata '+name+' '+(cut?(from||'start')+' to '+(to||T):T)}}
+  return {kind:'کھاتہ اسٹیٹمنٹ',no:'',name,date:T,rows,bal:1,span,due:p0.open+tk-p0.off,tot:[...(from?[[p0.open<0?'پچھلا ایڈوانس':'پچھلا بقایا',Math.abs(p0.open)]]:[]),['کل رقم',tk],...(p0.off?[['رعایت',p0.off]]:[]),['کل وصولی',pd],[(bal<0?'ایڈوانس جمع':'بقایا')+till,Math.abs(bal),1]],pay:'',file:'Khata '+name+' '+(cut?(from||'start')+' to '+(to||T):T)}}
 function paidify(b){const big=(b.tot.find(r=>r[2])||b.tot[b.tot.length-1])[1];let tot;if(b.kind==='کھاتہ اسٹیٹمنٹ'){const tk=b.due;tot=[['کل رقم',tk],['کل وصولی',tk],['بقایا',0,1]]}else{tot=b.tot.filter(r=>r[2]||r[0]==='نقد'||r[0]==='کھاتہ').concat([['وصول شدہ',big],['بقایا',0]])}return {...b,kind:b.kind==='بل'?'رسید':b.kind,tot,pay:b.pay?'ادا شدہ':'',paid:1}}
 const BLUE='#2f3a9c',FN='"Noto Nastaliq Urdu",serif',FB='"Noto Naskh Arabic","Noto Nastaliq Urdu",serif';
 export const SS={on:true,sign:'',stamp:'none'};try{Object.assign(SS,JSON.parse(localStorage.getItem('bbm-ss'))||{})}catch(e){}

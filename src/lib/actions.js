@@ -1,5 +1,5 @@
 // Every change a person can make. Each one edits S and ends with commit().
-import { S, T, LAB, allOrders, amount, blockMax, byHand, cleanPhone, commit, delivered, hasRec, isMgr, labOf, lastOrder, load, oldOf, monName, nice, ordLocked, retd, salRows, toast, tripLocked, vehOf, vehRec, weekData, working } from './state.js';
+import { MATS, S, T, LAB, addedMat, allOrders, amount, blockMax, capOf, discOf, gross, isDisc, isLoad, isOwnL, khata, matUsed, rs, salDue, byHand, cleanPhone, commit, delivered, hasRec, isMgr, labOf, lastOrder, load, oldOf, monName, nice, ordLocked, retd, salRows, toast, tripLocked, vehOf, vehRec, weekData, working } from './state.js';
 import { billNo, noError, canon } from './sync.js';
 
 const clean = s => String(s || '').trim().replace(/\s+/g, ' ');
@@ -12,7 +12,10 @@ export const snap = x => canon(x);
 const stale = (x, was) => { if (x && canon(x) === was) return false; toast('Someone else changed this entry at the same time. Please check it and enter your change again.'); return true; };
 
 /* ---------- orders ---------- */
-const saleOf = o => c => c.cat === 'Cash sale' && c.name === o.name && c.date === o.date && Number(c.amt) === amount(o);
+// New entries carry the order's number; older ones are known by name, day and amount.
+const saleOf = o => c => c.cat === 'Cash sale' && (c.oid ? c.oid === o.id : c.name === o.name && c.date === o.date && Number(c.amt) === amount(o));
+const sale = o => ({ date: o.date, type: 'in', cat: 'Cash sale', name: o.name, amt: amount(o), oid: o.id });
+const discRow = (o, amt) => ({ date: o.date, type: 'disc', cat: 'Discount', name: o.name, amt, oid: o.id });
 const refundOf = (o, r) => c => c.cat === 'Cement return' && c.date === r.date && c.name === refundName(o, r.q);
 const refundName = (o, q) => o.name + ' · ' + q + ' ' + o.mat + ' bags';
 
@@ -20,21 +23,25 @@ const refundName = (o, q) => o.name + ' · ' + q + ' ' + o.mat + ' bags';
 export const spelling = n => { const same = x => x.name.toLowerCase() === n.toLowerCase(), hit = S.orders.find(same) || S.cash.find(c => same(c) && ['Khata payment', 'Khata', 'Bought for customer', 'Old balance'].includes(c.cat)); return hit ? hit.name : n; };
 export function addOrder(f, date) {
   const name = clean(f.pick || f.name); if (!name) return false;
+  const disc = f.pay === 'Cash' ? Math.max(0, num(f.disc)) : 0;
+  const half = f.load.startsWith('Half n Half'), draft = { name, date, mat: f.mat, mat2: half ? f.mat2 : '', load: f.load, qty: Math.max(1, Math.floor(num(f.qty)) || 1), rate: num(f.rate), kar: Math.max(0, num(f.kar)), kl: 1, pay: f.pay, notes: f.notes.trim(), dels: [] };
+  if (disc > gross(draft)) { toast('Discount is more than the order total of ' + rs(gross(draft)) + '.'); return false; }
   const id = billNo(S);
   if (!id) { toast(noError ? 'Could not get a bill number: ' + noError : 'Internet is needed to write more orders. Please try again in a moment.'); return false; }
-  const half = f.load.startsWith('Half n Half');
-  const o = { id, date, name, mat: f.mat, mat2: half ? f.mat2 : '', load: f.load, qty: Math.max(1, Math.floor(num(f.qty)) || 1), rate: num(f.rate), kar: Math.max(0, num(f.kar)), pay: f.pay, notes: f.notes.trim(), dels: [] };
+  const o = { id, ...draft };
   const phone = cleanPhone(f.phone); if (phone) o.phone = phone;
   S.orders.push(o);
-  if (o.pay === 'Cash') S.cash.push({ date, type: 'in', cat: 'Cash sale', name, amt: amount(o) });
+  if (o.pay === 'Cash') S.cash.push({ ...sale(o), amt: gross(o) - disc }); if (disc) S.cash.push(discRow(o, disc));
   commit(); return true;
 }
 export function editOrder(id, f, was) {
   const o = S.orders.find(x => x.id === id); if (stale(o, was)) return true;
   if (isMgr() && ordLocked(o)) { toast('This order is delivered or old. Only the owner can change it now.'); return true; }
-  const sale = o.pay === 'Cash' && S.cash.find(saleOf(o)), half = f.load.startsWith('Half n Half');
+  const paid = o.pay === 'Cash' && S.cash.find(saleOf(o)), half = f.load.startsWith('Half n Half');
   Object.assign(o, { name: spelling(clean(f.name)) || o.name, mat: f.mat, load: f.load, mat2: half ? f.mat2 : '', qty: Math.max(1, delivered(o), Math.floor(num(f.qty)) || 1), rate: num(f.rate), kar: Math.max(0, num(f.kar)), notes: f.notes.trim() });
-  if (sale) { sale.amt = amount(o); sale.name = o.name; }
+  if (f.kl) o.kl = 1;
+  S.cash.forEach(c => { if (isDisc(c) && c.oid === id) c.name = o.name; });
+  if (paid) Object.assign(paid, { amt: amount(o), name: o.name, oid: id });
   commit(); return true;
 }
 export function setPhone(name, v) {
@@ -46,6 +53,7 @@ export function cancelOrder(o) {
   if (ownerOnly()) return;
   const cash = [];
   if (o.pay === 'Cash') [saleOf(o), ...(o.rets || []).map(r => refundOf(o, r))].forEach(f => { const c = drop(S.cash, f); if (c) cash.push(c); });
+  for (let c; (c = drop(S.cash, x => isDisc(x) && x.oid === o.id));) cash.push(c);
   S.orders = S.orders.filter(x => x !== o); S.cancelled.push({ o, on: T, cash }); commit();
 }
 export function restoreOrder(c) {
@@ -55,12 +63,22 @@ export function restoreOrder(c) {
 export function switchPay(o) {
   if (isMgr() && ordLocked(o)) return;
   if (o.pay === 'Cash') { drop(S.cash, saleOf(o)); o.pay = 'Khata'; }
-  else { o.pay = 'Cash'; S.cash.push({ date: o.date, type: 'in', cat: 'Cash sale', name: o.name, amt: amount(o) }); }
+  else { o.pay = 'Cash'; S.cash.push(sale(o)); }
   commit();
 }
 
+// A discount for a cash customer, cut from that order's entry in the Cash book.
+export function discountOrder(id, amt) {
+  const o = S.orders.find(x => x.id === id), d = Math.max(0, num(amt)); if (!o || !d) return false;
+  if (isMgr() && (discOf(o) || o.date < T)) { toast('Only the owner can change an old entry or a discount already given.'); return false; }
+  if (d > gross(o)) { toast('Discount is more than the order total of ' + rs(gross(o)) + '.'); return false; }
+  const c = S.cash.find(saleOf(o)); if (!c) { toast('Could not find this order in the Cash book, so no discount was given.'); return false; }
+  c.oid = id; S.cash = S.cash.filter(x => !(isDisc(x) && x.oid === id)); S.cash.push(discRow(o, d)); commit(); return true;
+}
+export function removeDiscount(id) { if (ownerOnly()) return; S.cash = S.cash.filter(x => !(isDisc(x) && x.oid === id)); commit(); }
+
 /* ---------- trips on an order ---------- */
-export function deliver(o, { veh, drv, qty, withId, rideIds }, date) {
+export function deliver(o, { veh, drv, qty, trips, withId, rideIds }, date) {
   if (veh === 'Self pickup') drv = 'Customer';
   const left = o.qty - delivered(o); if (left <= 0) return;
   const lo = withId && S.orders.find(x => x.id === withId);
@@ -70,9 +88,12 @@ export function deliver(o, { veh, drv, qty, withId, rideIds }, date) {
   const d = { date, veh, drv, q: Math.min(Math.max(1, num(qty) || 1), left) }, cems = [];
   rideIds.forEach(id => { const c = S.orders.find(x => x.id === id), n = c ? c.qty - delivered(c) : 0; if (n > 0 && n <= 5) { c.dels.push({ date, veh, drv, q: n, ride: o.id }); cems.push(n + ' ' + c.mat + ' bags'); } });
   if (cems.length) d.cem = cems.join(', ');
-  const max = blockMax(veh);
-  if (max && o.load === 'Piece' && d.q > max) for (let l = d.q, first = true; l > 0; l -= max, first = false) o.dels.push(first ? { ...d, q: Math.min(max, l) } : { date, veh, drv, q: Math.min(max, l) });
-  else o.dels.push(d);
+  if (!isLoad(o.load) && veh !== 'Self pickup') {   // bags and pieces are shared out over the trips they took
+    const max = o.load === 'Piece' ? blockMax(veh) : 0, cap = capOf(veh, o.load); let rest = d.q;
+    const n = Math.min(rest, Math.max(1, Math.floor(num(trips)) || 1, max ? Math.ceil(rest / max) : 1)), size = cap && Math.ceil(rest / cap) === n ? cap : Math.ceil(rest / n);
+    for (let k = n; k > 0; k--) { const q = k === 1 ? rest : Math.min(size, rest - (k - 1)); o.dels.push({ ...d, q }); rest -= q; }
+  } else o.dels.push(d);
+  if (isOwnL(drv) && !num(o.kar)) toast(`No karaya is written on this order, so ${drv} gets nothing for it. Add the karaya with Edit order.`);
   commit();
 }
 export function selfPick(o, date) { const n = o.qty - delivered(o); if (n > 0) { o.dels.push({ date, veh: 'Self pickup', drv: 'Customer', q: n }); commit(); } }
@@ -94,12 +115,18 @@ export function returnBags(o, qty, date) {
   commit(); return true;
 }
 export function removeReturn(o, r) { if (ownerOnly()) return; if (o.pay === 'Cash') drop(S.cash, refundOf(o, r)); o.rets.splice(o.rets.indexOf(r), 1); commit(); }
-export function addExtra(f, date) { S.extra.push({ date, veh: f.veh, drv: f.drv, q: Math.max(1, num(f.q) || 1), note: f.note.trim() }); commit(); }
+export function addExtra(f, date) { S.extra.push({ date, veh: f.veh, drv: f.drv, q: Math.max(1, num(f.q) || 1), note: f.note.trim(), ...(isOwnL(f.drv) ? { kar: Math.max(0, num(f.kar)) } : {}) }); commit(); }
 export function removeExtra(x) { if (ownerOnly()) return; S.extra = S.extra.filter(y => y !== x); commit(); }
 
 /* ---------- money ---------- */
-export function payKhata(name, amt, date = T, note = '') {
-  if (!name || !(num(amt) > 0)) return false;
+// A discount is cut from the udhar only and never goes in the Cash book. It can also be given without a payment.
+export function payKhata(name, amt, date = T, note = '', disc = 0) {
+  if (!name) return false; const d = Math.max(0, num(disc)), paid = Math.max(0, num(amt));
+  if (!paid && !d) { toast('Write the amount received or a discount.'); return false; }
+  const left = Math.max(0, (khata().find(r => r.name === name) || { bal: 0 }).bal - paid);
+  if (d > left) { toast('Discount is more than the udhar left, which is ' + rs(left) + '.'); return false; }
+  if (d) S.cash.push({ date: date || T, type: 'disc', cat: 'Discount', name, amt: d, ...(!paid && note.trim() ? { what: note.trim() } : {}) });
+  if (!paid) { commit(); return true; }
   const c = { date: date || T, type: 'in', cat: 'Khata payment', name, amt: num(amt) }; if (note.trim()) c.what = note.trim();
   S.cash.push(c); commit(); return true;
 }
@@ -124,7 +151,7 @@ export function setOld(n, amt, phone) {
 // Changes the name on everything the customer has. If the new name already exists, the two khatas become one.
 export function renameCustomer(old, to) {
   if (ownerOnly('Only the owner can change a customer name.')) return ''; const n = spelling(clean(to)) === old ? clean(to) : spelling(clean(to)); if (!n || n === old) return '';
-  const own = ['Cash sale', 'Khata payment', 'Khata', 'Bought for customer', 'Old balance'], a = oldOf(old), b = oldOf(n);
+  const own = ['Cash sale', 'Khata payment', 'Khata', 'Bought for customer', 'Old balance', 'Discount'], a = oldOf(old), b = oldOf(n);
   const cash = c => { if (own.includes(c.cat) && c.name === old) c.name = n; else if (c.cat === 'Cement return' && c.name.startsWith(old + ' · ')) c.name = n + c.name.slice(old.length); };
   if (a && b) { b.amt = num(b.amt) + num(a.amt); S.cash = S.cash.filter(c => c !== a && (c !== b || b.amt)); }
   allOrders().forEach(o => { if (o.name === old) o.name = n; }); S.cash.forEach(cash); S.cancelled.forEach(c => (c.cash || []).forEach(cash));
@@ -146,18 +173,43 @@ export function unpayWeek(w) {
   p.items.forEach(i => drop(S.cash, c => c.date === p.date && c.cat === 'Trip pay' && c.name === i.n + ' (week ' + nice(w) + ')' && c.amt === i.amt));
   delete S.paidWeeks[w]; commit();
 }
-export function paySalary(mon, n) {
-  const r = salRows(mon).find(x => x.n === n); if (!r || r.paid) return;
-  S.cuts[r.key] = { cut: r.cut, net: r.net, date: T }; delete S.cutPlan[r.key];
-  S.cash.push({ date: T, type: 'out', cat: 'Salary', name: n + ' (' + monName(mon) + ')', amt: r.net }); commit();
+// `date` is the day the money was given.
+function paid(r, mon, date) {
+  S.cuts[r.key] = { cut: r.cut, net: r.net, date }; delete S.cutPlan[r.key];
+  S.cash.push({ date, type: 'out', cat: 'Salary', name: r.n + ' (' + monName(mon) + ')', amt: r.net });
+}
+export function paySalary(mon, n, date = T) { const r = salRows(mon).find(x => x.n === n); if (r && !r.paid) { paid(r, mon, date); commit(); } }
+export function payAll(mon, date = T) { const due = salDue(mon); due.forEach(r => paid(r, mon, date)); commit(); return due.length; }
+const salEntry = (key, p) => { const [mon, n] = key.split('|'); return c => c.cat === 'Salary' && c.name === n + ' (' + monName(mon) + ')' && c.date === p.date; };
+export function salaryDate(key, d) {
+  if (ownerOnly('Only the owner can change an old entry.') || !d) return; const p = S.cuts[key]; if (!p) return; const date = d > T ? T : d, c = S.cash.find(salEntry(key, p));
+  if (c) c.date = date; p.date = date; commit();
 }
 export function undoSalary(key) {
-  if (ownerOnly()) return; const p = S.cuts[key]; if (!p) return; const [mon, n] = key.split('|');
-  drop(S.cash, c => c.cat === 'Salary' && c.name === n + ' (' + monName(mon) + ')' && c.date === p.date);
+  if (ownerOnly()) return; const p = S.cuts[key]; if (!p) return;
+  drop(S.cash, salEntry(key, p));
   S.cutPlan[key] = p.cut || ''; delete S.cuts[key]; commit();
 }
 export const setIn = (part, key, v) => { S[part][key] = v; commit(); };
 export const setRate = (m, l, v) => { (S.rates[m] || (S.rates[m] = {}))[l] = num(v); commit(); };
+/* A worker's rate for one material; empty means his usual rate. */
+export function setMatRate(n, m, v) { const k = n + '|' + m; if (v === '') delete S.tripRate[k]; else S.tripRate[k] = Math.max(0, num(v)); commit(); }
+const matRates = n => Object.keys(S.tripRate).filter(k => k.startsWith(n + '|'));
+export function copyRates(from, to) {
+  to.forEach(n => { matRates(n).forEach(k => delete S.tripRate[k]); S.tripRate[n] = S.tripRate[from] || ''; matRates(from).forEach(k => { S.tripRate[n + k.slice(from.length)] = S.tripRate[k]; }); });
+  commit(); toast('All drivers now have the same rates as ' + from + '.');
+}
+export function addMaterial(f) {
+  const n = clean(f.n.replace(/[|<>"`]/g, '')), r = { kind: f.kind, ur: f.ur.trim() }, ft = num(f.ft), fl = num(f.fl); if (!n) return '';
+  if (MATS.some(m => m.toLowerCase() === n.toLowerCase())) { toast(n + ' is already in the list.'); return ''; }
+  if (f.kind === 'loose') { if (f.fill) r.fill = 1; if (ft > 0) Object.assign(r, { 'Full Trolley': ft, 'Half Trolley': Math.round(ft / 2) }); if (fl > 0) Object.assign(r, { 'Full Loader': fl, 'Half Loader': Math.round(fl / 2) }); }
+  else if (num(f.r) > 0) r[f.kind === 'cement' ? 'Bag' : 'Piece'] = num(f.r);
+  S.rates[n] = r; commit(); toast(n + ' added to the material list'); return n;
+}
+export function removeMaterial(m) {
+  if (ownerOnly() || !addedMat(m) || matUsed(m)) return;
+  delete S.rates[m]; delete S.stock.open[m]; Object.keys(S.tripRate).forEach(k => { if (k.endsWith('|' + m)) delete S.tripRate[k]; }); commit(); toast(m + ' deleted');
+}
 export const setOpenStock = (m, v) => { S.stock.open[m] = num(v); commit(); };
 
 /* ---------- cement company ---------- */
@@ -186,6 +238,7 @@ const onBucket = old => LAB.find(l => l.n !== old && l.job === 'Bucket' && worki
 function renameLabour(a, b) {
   S.orders.forEach(o => o.dels.forEach(d => { if (d.drv === a) d.drv = b; })); S.extra.forEach(x => { if (x.drv === a) x.drv = b; });
   S.cash.forEach(c => { if (['Advance', 'Salary', 'Trip pay'].includes(c.cat)) { if (c.name === a) c.name = b; else if (c.name.startsWith(a + ' (')) c.name = b + c.name.slice(a.length); } });
+  matRates(a).forEach(k => { S.tripRate[b + k.slice(a.length)] = S.tripRate[k]; delete S.tripRate[k]; });
   [S.tripRate, S.salary].forEach(m => { if (a in m) { m[b] = m[a]; delete m[a]; } });
   [S.cuts, S.cutPlan].forEach(m => Object.keys(m).forEach(k => { if (k.endsWith('|' + a)) { m[k.slice(0, -a.length) + b] = m[k]; delete m[k]; } }));
 }
@@ -211,7 +264,7 @@ export function labourBack(l) {
   if (l.job === 'Bucket' && onBucket(l.n)) return 'Someone else is on the bucket now. Mark him left first, or change his job.';
   l.left = ''; l.from = T; commit(); return l.n + ' is back from today. Give him a vehicle with Edit if he drives one.';
 }
-export function removeLabour(l) { if (ownerOnly() || hasRec(l.n)) return ''; S.labour = S.labour.filter(x => x !== l); delete S.tripRate[l.n]; delete S.salary[l.n]; commit(); return l.n + ' deleted.'; }
+export function removeLabour(l) { if (ownerOnly() || hasRec(l.n)) return ''; S.labour = S.labour.filter(x => x !== l); delete S.tripRate[l.n]; matRates(l.n).forEach(k => delete S.tripRate[k]); delete S.salary[l.n]; commit(); return l.n + ' deleted.'; }
 
 /* ---------- vehicles ---------- */
 export function saveVehicle(old, f, was) {
@@ -232,6 +285,17 @@ export function useVehicle(v) { v.off = ''; commit(); return v.n + ' is back in 
 export function removeVehicle(v) { if (ownerOnly() || vehRec(v.n)) return ''; S.vehicles = S.vehicles.filter(x => x !== v); commit(); return v.n + ' deleted.'; }
 
 /* ---------- whole register ---------- */
+// The Claude page keeps the same things in other places: put them where BBM keeps them. Its karaya is always for 1 load.
+function fromArtifact(r) {
+  const cash = [], own = new Map(r.orders.map(o => [o.id, o]));
+  r.orders.forEach(o => { o.kl = 1; const d = Math.max(0, num(o.disc)), was = gross(o) - Math.min(d, gross(o)); delete o.disc; if (d) cash.push(discRow(o, d));
+    const c = o.pay === 'Cash' && r.cash.find(x => x.cat === 'Cash sale' && !x.oid && x.name === o.name && x.date === o.date && num(x.amt) === was); if (c) c.oid = o.id; });
+  (r.kdisc || []).forEach(x => cash.push({ date: x.date, type: 'disc', cat: 'Discount', name: x.name, amt: num(x.amt), ...(own.has(x.oid) ? { oid: x.oid } : {}) }));
+  r.cash.push(...cash); r.tripRate = r.tripRate || {};
+  Object.entries(r.matRate || {}).forEach(([n, a]) => Object.entries(a || {}).forEach(([m, v]) => { r.tripRate[n + '|' + m] = v; }));
+  (r.mats || []).forEach(({ n, ...m }) => { r.rates[n] = { ...r.rates[n], ...m }; });
+  ['kdisc', 'matRate', 'mats', 'rateV', '_at'].forEach(k => delete r[k]);
+}
 export function clearAll() { if (!ownerOnly()) load(null); }
 export async function importFile(file) {
   if (ownerOnly()) return;
@@ -239,6 +303,7 @@ export async function importFile(file) {
   try {
     let r = JSON.parse(await file.text()); if (r && typeof r.json === 'string') r = JSON.parse(r.json);
     if (!r || !Array.isArray(r.orders) || !Array.isArray(r.cash) || !r.rates) throw new Error();
+    if ('rateV' in r || '_at' in r) fromArtifact(r);
     load(r); toast('Imported ' + r.orders.length + ' orders and ' + r.cash.length + ' cash entries.');
   } catch (e) { toast('That is not a BBM backup file.'); }
 }

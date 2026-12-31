@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { DRV, S, STAFF, T, byHand, daysBack, isBought, isMgr, isOld, khata, longDay, nice, openOn, rs, sum, sumCash, toast, useStore } from '../lib/state.js';
+import { DRV, S, STAFF, T, amount, byHand, daysBack, discOf, gross, isBought, isMgr, isMoney, khata, longDay, matTxt, nice, openOn, rs, sum, sumCash, toast, useStore } from '../lib/state.js';
 import EntryForm from './Entry.jsx';
-import { addCash } from '../lib/actions.js';
-import { Btn, Choice, DayBar, DayName, Fold, Help, Num, Pick, Table, Text, Tile, toTop, useForm, useKept } from '../components.jsx';
+import { addCash, discountOrder, removeDiscount } from '../lib/actions.js';
+import { Btn, Choice, DayBar, DayName, Fold, Help, Num, Pick, Sure, Table, Text, Tile, toTop, useForm, useKept } from '../components.jsx';
 
 const CATS = { in: ['Khata payment', 'Other wasool'], out: ['Other kharch', 'Khata', 'Advance', 'Salary', 'Trip pay'] };
 function namesFor(cat) {
@@ -36,7 +36,7 @@ function people(list) {
   });
   return [...m.values()];
 }
-const detail = c => c.cat + (c.what ? ' · ' + c.what : '') + (isBought(c) ? ' · added to khata' : '');
+const detail = c => c.cat + (c.what ? ' · ' + c.what : '') + (c.disc ? ' · after ' + rs(c.disc) + ' discount' : '') + (isBought(c) ? ' · added to khata' : '');
 // "Salary Rs 12,000 · Advance Rs 3,224 (3 times)"
 const parts = all => [...new Set(all.map(c => c.cat))].map(k => { const a = all.filter(c => c.cat === k); return k + ' ' + rs(sum(a, c => c.amt)) + (a.length > 1 ? ` (${a.length} times)` : ''); }).join(' · ');
 // Closed, a side shows only its total. Open, it lists the people, and each person opens to their entries.
@@ -50,6 +50,14 @@ function Side({ title, c, list }) {
       ...(open === g.key ? g.all.map(row) : [])])}</Table>}</div>;
 }
 
+function CashDiscount({ day }) {
+  const list = S.orders.filter(o => o.pay === 'Cash' && o.date === day), given = list.filter(discOf), [f, set] = useForm({ id: '', amt: '' });
+  return <Fold title={'Discount for a cash customer' + (given.length ? ` (${given.length} given)` : '')}>{list.length ? <form className="form" id="cdf" onSubmit={e => { e.preventDefault(); if (discountOrder(Number(f.id), f.amt)) { toast(rs(f.amt) + ' discount given'); set({ id: '', amt: '' }); } }}>
+    <Pick label="Cash order" id="cd-o" required v={f.id} set={id => set({ id })} list={[['', 'Choose an order…'], ...list.map(o => [String(o.id), `${o.name} · ${matTxt(o)} · ${rs(gross(o))}`])]} /><Num label="Discount (Rs)" id="cd-amt" min="1" required v={f.amt} set={amt => set({ amt })} /><button className="btn" type="submit">Give discount</button></form> : <p className="note">No cash orders on {nice(day)}.</p>}
+    {given.length > 0 && <ul className="trips">{given.map(o => <li key={o.id}><span><b>{o.name}</b> · {rs(gross(o))} − {rs(discOf(o))} = <b className="num ok">{rs(amount(o))}</b></span>{!isMgr() && <Sure className="btn ghost sm" ask="Tap again to remove" onSure={() => removeDiscount(o.id)}>Remove</Sure>}</li>)}</ul>}
+    <p className="note">The discount is cut from that order's wasool. For a khata customer, give the discount on the Khata page.</p></Fold>;
+}
+
 export default function Cash() {
   useStore();
   const [day, setDay] = useKept('cashday', T), on = t => S.cash.filter(c => c.type === t && c.date === day), op = openOn(day), wi = sumCash('in', day), wo = sumCash('out', day);
@@ -57,8 +65,9 @@ export default function Cash() {
     <div className="panel"><div className="mb"><DayBar title={day === T ? 'Today' : longDay(day)} day={day} set={setDay} /></div>
       <div className="kpis" style={{ margin: 0 }}><Tile box="kpi flat" v={rs(op)} t="opening (day before's closing)" /><Tile box="kpi flat" c="ok" v={'+ ' + rs(wi)} t="wasool" /><Tile box="kpi flat" c="bad" v={'− ' + rs(wo)} t="kharch" /><Tile box="kpi flat" v={rs(op + wi - wo)} t="closing, carried to next day" /></div></div>
     <Entry day={day} />
+    <CashDiscount key={day} day={day} />
     <div className="two mt"><Side title="Wasool" c="ok" list={on('in')} /><Side title="Kharch" c="bad" list={on('out')} /></div>
-    <Fold title="Record of every day"><Table head={['Day', '>Opening', '>Wasool', '>Kharch', '>Closing']}>{daysBack(S.cash.reduce((m, c) => c.date < m && !isOld(c) ? c.date : m, T), 370).map(d => { const o = openOn(d), i = sumCash('in', d), x = sumCash('out', d);
+    <Fold title="Record of every day"><Table head={['Day', '>Opening', '>Wasool', '>Kharch', '>Closing']}>{daysBack(S.cash.reduce((m, c) => c.date < m && isMoney(c) ? c.date : m, T), 370).map(d => { const o = openOn(d), i = sumCash('in', d), x = sumCash('out', d);
       return <tr key={d} className={'go' + (d === day ? ' cur' : '')} onClick={() => { setDay(d); toTop(); }}><td><DayName d={d} /></td><td className="r num">{rs(o)}</td><td className="r num ok">{i ? rs(i) : '–'}</td><td className="r num bad">{x ? rs(x) : '–'}</td><td className="r num"><b>{rs(o + i - x)}</b></td></tr>; })}</Table>
       <p className="note">Tap a day to see its wasool and kharch. Each day's closing is the next day's opening.</p></Fold>
   </>;

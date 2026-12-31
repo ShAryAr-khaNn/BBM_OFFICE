@@ -210,3 +210,5 @@ tr.in td{background:var(--soft);font-size:15px}tr.in td:first-child{padding-left
 .usr{display:block!important}.usr>div:first-child{display:flex;justify-content:space-between;align-items:center;gap:10px}.usr b{overflow-wrap:anywhere}.usr small{display:block}
 .steps{padding-left:22px;max-width:62ch}.steps li{margin:8px 0}.code{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
 .usr span{color:var(--ink)!important}.usr .dform,#uf{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.paybar{display:grid;gap:10px;justify-items:start;background:var(--soft);border-radius:12px;padding:14px;margin:12px 0 16px}.paidday{display:flex;flex-wrap:wrap;gap:8px;align-items:end;justify-content:flex-end;margin-top:6px}.paidday .btn{flex:none}.paidday input{max-width:150px;min-height:36px}
+.amt small{display:block;font-weight:600}.card .amt{margin-bottom:8px}.trips li>.btn{flex:none}

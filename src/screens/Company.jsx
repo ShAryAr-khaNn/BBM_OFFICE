@@ -18,7 +18,7 @@ function Pay() {
   return <div className="panel"><h2>Pay a cement company</h2><form className="form" id="spf" onSubmit={e => { e.preventDefault(); if (payCompany(f)) { toast(`${rs(f.amt)} paid for ${f.mat}`); reset(first); } }}>
     <Pick label="Company" id="sp-mat" v={f.mat} set={mat => set({ mat })} list={CEM} /><Num label="Amount (Rs)" id="sp-amt" min="1" required v={f.amt} set={amt => set({ amt })} />
     <DateIn label="Date" id="sp-date" v={f.date} set={date => set({ date })} /><Text label="Note" id="sp-note" placeholder="e.g. cheque, bank" v={f.note} set={note => set({ note })} /><button className="btn" type="submit">Save payment</button></form>
-    <p className="note">The payment is cut from the company's khata and goes in that day's Cash book as kharch.</p>
+    <p className="note">The payment is cut from the cement khata and goes in that day's Cash book as kharch.</p>
     <ul className="trips">{[...S.stock.pays].reverse().map(p => <li key={p._id}><span><b>{short(p.mat)}</b> · <span className="num ok">{rs(p.amt)}</span>{p.note ? ' · ' + p.note : ''}</span><span>{nice(p.date)}{!isMgr() && <> <X label="Remove payment" onClick={() => removeCompanyPay(p)} /></>}</span></li>)}{!S.stock.pays.length && <li><span>No payments yet</span></li>}</ul></div>;
 }
 export default function Company() {
@@ -32,7 +32,7 @@ export default function Company() {
       <tr className="tot"><td>Total</td><td /><td /><td className="r num bad">{rs(sum(sup, s => s.owe))}</td></tr></Table>
       {noRate > 0 && <p className="note bad">{noRate} delivery has no rate, so it isn't counted. Add the rate to count it.</p>}
       <Help>Cement received without "Paid cash now" is added here by itself. Bought = bags × rate per bag.</Help></div><Pay /></div><Received />
-    <div className="row"><h2>Company khata record</h2></div>
+    <div className="row"><h2>Cement khata record</h2></div>
     <div className="panel"><Table stack head={['Date', 'Company', 'Detail', '>Bought', '>Paid']}>{led.map((x, i) => <tr key={i}><td className="num">{nice(x.date)}</td><td>{short(x.mat)}</td><td>{x.txt}</td><td className="r num bad">{x.dr ? rs(x.dr) : ''}</td><td className="r num ok">{x.cr ? rs(x.cr) : ''}</td></tr>)}{!led.length && <tr><td colSpan="5">Nothing yet</td></tr>}</Table></div>
   </>;
 }

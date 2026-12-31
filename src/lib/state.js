@@ -24,12 +24,16 @@ const sum = (a, f) => a.reduce((t, x) => t + Number(f(x) || 0), 0);
 export { sum };
 
 /* ---------- fixed lists ---------- */
-export const MATS = ['Bareek rait', 'Moti rait', 'Crush', 'Mitti', 'Malba', 'Pain', 'Bestway cement', 'Cherat cement', 'Block 4x9x12', 'Block 5x9x12', 'Block 6x8x12'];
+const BASE_M = ['Bareek rait', 'Moti rait', 'Crush', 'Mitti', 'Malba', 'Pain', 'Bestway cement', 'Cherat cement', 'Block 4x9x12', 'Block 5x9x12', 'Block 6x8x12'];
 export const LOADS = ['Half Trolley', 'Full Trolley', 'Half Loader', 'Full Loader', 'Half n Half Trolley', 'Half n Half Loader', 'Bag', 'Piece'];
-export const CEM = ['Bestway cement', 'Cherat cement'];
+const BASE_C = ['Bestway cement', 'Cherat cement'];
 export const VTYPES = { Trolley: 'Tractor trolley', Loader: 'Loader', Dumper: 'Dumper', Other: 'Other' };
-export const JOBS = { 'Driver': 'Driver', 'Bucket': 'Bucket (fills trolleys)', 'Own loader': 'Own loader (paid per trip)' };
-const FILLMATS = ['Bareek rait', 'Moti rait', 'Mitti', 'Malba', 'Crush', 'Pain'];
+export const JOBS = { 'Driver': 'Driver', 'Bucket': 'Bucket (fills trolleys)', 'Own loader': 'Own loader (gets the karaya)' };
+const BASE_F = ['Bareek rait', 'Moti rait', 'Mitti', 'Malba', 'Crush', 'Pain'];
+// These three also hold the materials added on the Rates page. Such a material is a row in S.rates that says how it is sold: kind loose, piece or cement.
+export const MATS = [...BASE_M], CEM = [...BASE_C], FILLMATS = [...BASE_F];
+export const addedMat = m => !BASE_M.includes(m) && !!(S.rates[m] || {}).kind;
+export const kindOf = m => CEM.includes(m) ? 'Bag' : m.startsWith('Block') || (S.rates[m] || {}).kind === 'piece' ? 'Piece' : 'load';
 
 // `std` rows get a fixed id, so two devices starting on an empty database make the same rows.
 const vehDefault = () => [['Ghazi', 'Trolley', ''], ['Fiat Green', 'Trolley', ''], ['Fiat Orange', 'Trolley', ''], ['Loader', 'Loader', ''], ['Gatto', 'Trolley', 150]]
@@ -54,16 +58,21 @@ export let OWNV = [], TROL = [], VEH = {}, DRV = [], STAFF = [], DRIVERS = [], L
 export function setS(s) {
   S = s || sample();
   const std = rateDefault();
-  S.rates = S.rates || {}; MATS.forEach(m => { if (!S.rates[m]) S.rates[m] = std[m]; });
+  S.rates = S.rates || {}; BASE_M.forEach(m => { if (!S.rates[m]) S.rates[m] = std[m]; });
   ['tripRate', 'salary', 'cuts', 'cutPlan', 'paidWeeks'].forEach(k => { S[k] = S[k] || {}; });
   ['extra', 'cancelled'].forEach(k => { S[k] = S[k] || []; });
   S.stock = S.stock || {}; S.stock.ins = S.stock.ins || []; S.stock.pays = S.stock.pays || [];
-  S.stock.open = { ...Object.fromEntries(CEM.map(m => [m, 0])), ...S.stock.open };
+  S.stock.open = S.stock.open || {};
   if (!Array.isArray(S.labour)) S.labour = labDefault();
   if (!Array.isArray(S.vehicles)) S.vehicles = vehDefault();
   derive();
 }
+let DISC = new Map();   // order number -> discount given on it
 function derive() {
+  const own = Object.keys(S.rates).filter(addedMat), put = (a, base, f) => a.splice(0, a.length, ...base, ...own.filter(m => f(S.rates[m])));
+  put(MATS, BASE_M, () => true); put(CEM, BASE_C, r => r.kind === 'cement'); put(FILLMATS, BASE_F, r => r.kind === 'loose' && r.fill);
+  CEM.forEach(m => { if (S.stock.open[m] === undefined) S.stock.open[m] = 0; });
+  DISC = new Map(); S.cash.forEach(c => { if (isDisc(c) && c.oid) DISC.set(c.oid, (DISC.get(c.oid) || 0) + Number(c.amt)); });
   LAB = S.labour; const act = LAB.filter(working);
   OWNV = S.vehicles.filter(v => !v.off).map(v => v.n); TROL = S.vehicles.filter(v => v.type === 'Trolley').map(v => v.n);
   VEH = {}; OWNV.forEach(v => { const d = act.find(l => l.job === 'Driver' && l.veh === v); VEH[v] = d ? d.n : ''; });
@@ -81,7 +90,13 @@ const bump = () => { tick++; subs.forEach(f => f()); };
 export const useStore = () => { useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, () => tick); return S; };
 export const setUi = o => { Object.assign(ui, o); bump(); };
 export const toast = t => { clearTimeout(toastT); toastT = setTimeout(() => setUi({ toast: '' }), 4500); setUi({ toast: t }); };
-export const commit = () => { derive(); sync.save(S); bump(); };
+// A cash order and its Cash book entry always show the same money, also when a trip or a discount changes the total.
+// A manager cannot touch an older day's entry, so that one is put right when the owner next opens the register.
+function matchSales() {
+  const own = new Map(S.orders.filter(o => o.pay === 'Cash').map(o => [o.id, o]));
+  S.cash.forEach(c => { const o = c.cat === 'Cash sale' && c.oid && own.get(c.oid); if (!o || (isMgr() && c.date !== T)) return; const d = discOf(o); if (Number(c.amt) !== amount(o)) c.amt = amount(o); if (d) c.disc = d; else delete c.disc; });
+}
+export const commit = () => { derive(); matchSales(); sync.save(S); bump(); };
 export const load = s => { setS(s); commit(); };
 export const isMgr = () => ui.role !== 'owner';
 
@@ -96,6 +111,7 @@ export const blockMax = n => Number((vehOf(n) || {}).max) || 0;
 export const vehPick = ldr => { const a = S.vehicles.filter(v => !v.off), v = a.find(x => x.type === (ldr ? 'Loader' : 'Trolley')) || a[0]; return v ? v.n : Object.keys(VEH)[0]; };
 const allOrders = () => S.orders.concat(S.cancelled.map(c => c.o));
 export { allOrders };
+export const matUsed = m => allOrders().some(o => o.mat === m || o.mat2 === m) || S.stock.ins.concat(S.stock.pays).some(x => x.mat === m);
 export const vehRec = n => allOrders().some(o => o.dels.some(d => d.veh === n)) || S.extra.some(x => x.veh === n);
 export const hasRec = n => S.orders.some(o => o.dels.some(d => d.drv === n)) || S.extra.some(x => x.drv === n)
   || S.cash.some(c => ['Advance', 'Salary', 'Trip pay'].includes(c.cat) && (c.name === n || c.name.startsWith(n + ' (')))
@@ -108,7 +124,26 @@ export const isHalf = l => String(l).startsWith('Half n Half');
 export const unit = (l, n) => l === 'Bag' ? 'bags' : l === 'Piece' ? 'pcs' : (n === 1 ? 'load' : 'loads');
 export const delivered = o => sum(o.dels, d => d.q);
 export const retd = o => sum(o.rets || [], r => r.q);
-export const amount = o => o.qty * o.rate + Number(o.kar || 0);
+// Karaya is written for 1 load (= 1 trip). For bags and pieces: the trips made so far, and the trips the rest should take.
+// Orders without `kl` were written before that; their karaya is for the whole order and stays so.
+export const LOADCAP = { Bag: 200, Piece: 400 };
+const capOf = (veh, load) => { const m = blockMax(veh); return load === 'Piece' && m ? m : TROL.includes(veh) && !m ? LOADCAP[load] || 0 : 0; };
+export const estTrips = (veh, load, q) => { const c = capOf(veh, load); return c && q > 0 ? Math.ceil(q / c) : 1; };
+export { capOf };
+// How many karayas one delivery earns. Bags that rode along with another order earn one only if nothing of this order went by itself.
+export function karD(o, d) {
+  const first = o.dels.find(x => x.veh !== 'Self pickup');
+  if (!o.kl) return d === (first || o.dels[0]) ? 1 : 0;
+  if (d.veh === 'Self pickup') return 0;
+  return isLoad(o.load) ? Number(d.q) : d.ride ? (d === first && o.dels.every(x => x.ride || x.veh === 'Self pickup') ? 1 : 0) : 1;
+}
+export const karN = o => { if (!o.kl) return 1; const left = Math.max(0, o.qty - delivered(o)); return sum(o.dels, d => karD(o, d)) + (isLoad(o.load) ? left : Math.ceil(left / LOADCAP[o.load])); };
+export const karT = o => Number(o.kar || 0) * karN(o);
+export const gross = o => o.qty * o.rate + karT(o);
+// A discount is a line of its own among the cash entries, but it never moves cash. On a cash order it lowers the sale; on a khata it lowers the udhar.
+export const isDisc = c => c.type === 'disc';
+export const discOf = o => Math.min(DISC.get(o.id) || 0, gross(o));
+export const amount = o => gross(o) - (o.pay === 'Cash' ? discOf(o) : 0);
 export const rateOf = (m, l) => (S.rates[m] || {})[l] || '';
 export const rateFor = (m, l, m2) => { if (!isHalf(l)) return rateOf(m, l); const b = l.endsWith('Loader') ? 'Full Loader' : 'Full Trolley', a = rateOf(m, b), c = rateOf(m2, b); return a && c ? Math.round((a + c) / 2) : ''; };
 export const matTxt = o => o.mat2 ? `${o.mat} + ${o.mat2}` : o.mat;
@@ -130,32 +165,36 @@ export const tripLocked = t => t.date < T;
 export const isBought = c => c.cat === 'Khata' || c.cat === 'Bought for customer';
 // Udhar (or advance, below 0) from before BBM was used. It sits with the cash entries but never moves cash: its type is neither in nor out.
 export const isOld = c => c.type === 'old';
+export const isMoney = c => c.type === 'in' || c.type === 'out';
 export const oldOf = name => S.cash.find(c => isOld(c) && c.name === name);
 // Written by hand in the Cash book, so it can be corrected there. The rest belong to an order, a salary, a week or a company payment.
-export const byHand = c => ['Khata payment', 'Other wasool', 'Other kharch', 'Advance'].includes(c.cat) || isBought(c) || (['Salary', 'Trip pay'].includes(c.cat) && !/ \(.+\)$/.test(c.name));
+export const byHand = c => isDisc(c) || ['Khata payment', 'Other wasool', 'Other kharch', 'Advance'].includes(c.cat) || isBought(c) || (['Salary', 'Trip pay'].includes(c.cat) && !/ \(.+\)$/.test(c.name));
+// Is this discount on the khata? One given on a cash order is already in that order's total.
+const khataDisc = () => { const cash = new Set(S.orders.filter(o => o.pay === 'Cash').map(o => o.id)); return c => isDisc(c) && !(c.oid && cash.has(c.oid)); };
 export function khata() {
-  const m = {}, of = n => m[n] || (m[n] = { taken: 0, paid: 0, pend: 0, old: 0 });
+  const m = {}, of = n => m[n] || (m[n] = { taken: 0, paid: 0, pend: 0, old: 0, disc: 0 }), kd = khataDisc();
   S.orders.filter(o => o.pay === 'Khata').forEach(o => { const k = of(o.name); k.taken += amount(o) - retd(o) * o.rate; k.pend += (o.qty - delivered(o)) * o.rate; });
-  S.cash.forEach(c => { if (isOld(c)) { const k = of(c.name), n = Number(c.amt); k.old = n; if (n < 0) k.paid -= n; else k.taken += n; } else if (c.cat === 'Khata payment') of(c.name).paid += Number(c.amt); else if (isBought(c)) of(c.name).taken += Number(c.amt); });
-  return Object.entries(m).map(([name, v]) => ({ name, ...v, bal: v.taken - v.paid })).sort((a, b) => b.bal - a.bal);
+  S.cash.forEach(c => { if (isOld(c)) { const k = of(c.name), n = Number(c.amt); k.old = n; if (n < 0) k.paid -= n; else k.taken += n; } else if (isDisc(c)) { if (kd(c)) of(c.name).disc += Number(c.amt); } else if (c.cat === 'Khata payment') of(c.name).paid += Number(c.amt); else if (isBought(c)) of(c.name).taken += Number(c.amt); });
+  return Object.entries(m).map(([name, v]) => ({ name, ...v, bal: v.taken - v.paid - v.disc })).sort((a, b) => b.bal - a.bal);
 }
 // Everything on one khata, oldest first, with the udhar after each line. The last line always equals khata()'s bal.
 export function ledger(name) {
-  const a = [], add = (date, rank, amt, x) => a.push({ date, rank, amt, ...x }), old = oldOf(name);
+  const a = [], add = (date, rank, amt, x) => a.push({ date, rank, amt, ...x }), old = oldOf(name), kd = khataDisc();
   if (old) add('', 0, Number(old.amt), { c: old });
   S.orders.filter(o => o.name === name && o.pay === 'Khata').forEach(o => { add(o.date, 1, amount(o), { o }); (o.rets || []).forEach(r => add(r.date, 2, -r.q * o.rate, { o, r })); });
   S.cash.filter(c => c.name === name && (isBought(c) || c.cat === 'Khata payment')).forEach(c => add(c.date, isBought(c) ? 1 : 3, (isBought(c) ? 1 : -1) * Number(c.amt), { c }));
+  S.cash.filter(c => c.name === name && kd(c)).forEach(c => add(c.date, 4, -Number(c.amt), { c }));
   let bal = 0;
   return a.sort((x, y) => x.date.localeCompare(y.date) || x.rank - y.rank).map(x => ({ ...x, bal: bal += x.amt }));
 }
 // The khata between two dates, both included; an empty date means no limit. `open` is the udhar just before it, `end` the udhar at its close.
 export function period(name, from = '', to = '') {
   const all = ledger(name), before = from ? all.filter(x => x.date < from) : [], rows = all.filter(x => (!from || x.date >= from) && (!to || x.date <= to)), last = a => a.length ? a[a.length - 1].bal : 0;
-  const open = last(before), paid = -sum(rows.filter(x => x.amt < 0 && !x.r), x => x.amt), end = rows.length ? last(rows) : open;
-  return { rows, open, paid, added: end - open + paid, end };
+  const open = last(before), off = -sum(rows.filter(x => x.c && isDisc(x.c)), x => x.amt), paid = -sum(rows.filter(x => x.amt < 0 && !x.r), x => x.amt) - off, end = rows.length ? last(rows) : open;
+  return { rows, open, paid, off, added: end - open + paid + off, end };
 }
 export const sumCash = (t, d) => sum(S.cash.filter(c => c.type === t && c.date === d), c => c.amt);
-export const openOn = d => Number(S.opening || 0) + sum(S.cash.filter(c => c.date < d && !isOld(c)), c => (c.type === 'in' ? 1 : -1) * Number(c.amt));
+export const openOn = d => Number(S.opening || 0) + sum(S.cash.filter(c => c.date < d && isMoney(c)), c => (c.type === 'in' ? 1 : -1) * Number(c.amt));
 export function totals() {
   return {
     today: S.orders.filter(o => o.date === T).length,
@@ -166,35 +205,50 @@ export function totals() {
 }
 
 /* ---------- trips ---------- */
+// Labour with their own loader earn the whole karaya of what they deliver, not a trip rate. This is the karaya of one trip, with cement that rode along.
+export const isOwnL = n => (labOf(n) || {}).job === 'Own loader';
+const karPaid = (o, d) => Number(o.kar || 0) * karD(o, d) + (d.cem ? sum(S.orders, x => sum(x.dels, r => r.ride === o.id && o.dels.find(y => y.cem && y.date === r.date && y.veh === r.veh && y.drv === r.drv) === d ? Number(x.kar || 0) * karD(x, r) : 0)) : 0);
 export function allTrips() {
   const a = [];
-  S.orders.forEach(o => o.dels.forEach(d => { if (!d.ride && d.veh !== 'Self pickup') a.push({ ...d, name: o.name, mat: matTxt(o) + (d.cem ? ' + ' + d.cem : ''), load: o.load, m1: o.mat, m2: o.mat2 || '' }); }));
-  S.extra.forEach(x => a.push({ ...x, name: x.note || 'Other trip', mat: '', load: 'Full Trolley', extra: x }));
+  S.orders.forEach(o => o.dels.forEach(d => { if (!d.ride && d.veh !== 'Self pickup') a.push({ ...d, kp: karPaid(o, d), name: o.name, mat: matTxt(o) + (d.cem ? ' + ' + d.cem : ''), load: o.load, m1: o.mat, m2: o.mat2 || '' }); }));
+  S.extra.forEach(x => a.push({ ...x, kp: Number(x.kar || 0) * Number(x.q), name: x.note || 'Other trip', mat: '', load: 'Full Trolley', extra: x }));
   return a;
 }
 export const tc = t => isLoad(t.load) ? Number(t.q) : 1;
+export const nTrips = (o, ds) => sum(ds, d => d.ride || d.veh === 'Self pickup' ? 0 : tc({ load: o.load, q: d.q }));
 const isFill = t => TROL.includes(t.veh) && String(t.load).includes('Trolley') && (!t.m1 || FILLMATS.includes(t.m1)) && (!t.m2 || FILLMATS.includes(t.m2));
-export const countFor = (n, list) => { const l = labOf(n); return sum(list.filter(t => l && l.job === 'Bucket' ? isFill(t) && onDay(l, t.date) : t.drv === n), tc); };
+export const tripsFor = (n, list) => { const l = labOf(n); return list.filter(t => l && l.job === 'Bucket' ? isFill(t) && onDay(l, t.date) : t.drv === n); };
+export const countFor = (n, list) => sum(tripsFor(n, list), tc);
+// A worker's own rate for one material is kept in S.tripRate as 'name|material'. Without one, his usual rate counts.
+const labRate = (n, m) => { const v = S.tripRate[n + '|' + m]; return Number(v === undefined || v === '' ? S.tripRate[n] || 0 : v) || 0; };
+const tripPay = (n, t) => isOwnL(n) ? Number(t.kp || 0) : tc(t) * (t.m2 ? (labRate(n, t.m1) + labRate(n, t.m2)) / 2 : labRate(n, t.m1));
 const drvIn = a => a.map(t => t.drv).filter(n => n && n !== 'Customer');
 export const namesOn = (d, trips) => [...new Set(LAB.filter(l => onDay(l, d)).map(l => l.n).concat(drvIn(trips)))];
 export function weekData(w, trips = allTrips()) {
   const days = [0, 1, 2, 3, 4, 5, 6].map(i => shift(w, i)), end = days[6], inWk = trips.filter(t => t.date >= w && t.date <= end);
   const names = [...new Set(LAB.filter(l => inSpan(l, w, end)).map(l => l.n).concat(drvIn(inWk)))];
-  const rows = names.map(n => { const per = days.map(d => countFor(n, inWk.filter(t => t.date === d))), c = sum(per, x => x), r = Number(S.tripRate[n] || 0); return { n, per, c, r, pay: c * r }; });
+  const rows = names.map(n => { const per = days.map(d => countFor(n, inWk.filter(t => t.date === d))), c = sum(per, x => x), r = Number(S.tripRate[n] || 0); return { n, per, c, r, pay: Math.round(sum(tripsFor(n, inWk), t => tripPay(n, t))) }; });
   return { days, inWk, rows, total: sum(rows, r => r.c), pay: sum(rows, r => r.pay) };
 }
 
 /* ---------- salary ---------- */
+export const thisMon = T.slice(0, 7);
+export const monShift = (m, n) => { const d = day0(m + '-01'); d.setMonth(d.getMonth() + n); return iso(d).slice(0, 7); };
+export const monOnly = m => monName(m).split(' ')[0];
+// An older month that is paid shows the advance as it was on the day it was paid.
 export function salRows(mon) {
-  const adv = n => sum(S.cash.filter(c => c.cat === 'Advance' && c.name === n), c => c.amt);
-  const cutAll = n => sum(Object.entries(S.cuts).filter(([k]) => k.endsWith('|' + n)), ([, v]) => v.cut);
+  const adv = (n, till = '9999') => sum(S.cash.filter(c => c.cat === 'Advance' && c.name === n && c.date <= till), c => c.amt);
+  const cutAll = (n, till = '9999') => sum(Object.entries(S.cuts).filter(([k, v]) => k.endsWith('|' + n) && v.date <= till), ([, v]) => v.cut);
   return LAB.filter(l => l.sal).filter(l => inSpan(l, mon + '-01', mon + '-31') || S.cuts[mon + '|' + l.n] || adv(l.n) - cutAll(l.n) > 0).map(({ n }) => {
-    const key = mon + '|' + n, paid = S.cuts[key], s = Number(S.salary[n] || 0);
-    const owe = adv(n) - cutAll(n) + (paid ? Number(paid.cut) : 0);
+    const key = mon + '|' + n, paid = S.cuts[key], s = Number(S.salary[n] || 0), till = paid && mon < thisMon ? paid.date : undefined;
+    const owe = adv(n, till) - cutAll(n, till) + (paid ? Number(paid.cut) : 0);
     const cut = paid ? Number(paid.cut) : Math.max(0, Math.min(Number(S.cutPlan[key]) || 0, owe, s));
     return { n, key, s, owe, cut, paid, net: paid ? paid.net : s - cut, left: owe - cut };
   });
 }
+
+// Who still gets money for this month. Someone who left before it began is only listed for his advance.
+export const salDue = mon => salRows(mon).filter(r => { const l = labOf(r.n) || {}; return !r.paid && r.net > 0 && !(l.left && l.left < mon + '-01'); });
 
 /* ---------- cement ---------- */
 export const stockData = () => CEM.map(m => {
