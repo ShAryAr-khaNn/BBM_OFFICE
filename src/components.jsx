@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { T, isFri, nice, rs, shift } from './lib/state.js';
+import { T, isFri, nice, rs, shift, totals } from './lib/state.js';
 
 // Like useState, but the value is still there when you come back to the tab.
 const kept = new Map();
@@ -54,6 +54,12 @@ export function DayBar({ title, day, set }) {
   </div>;
 }
 export const Tile = ({ v, t, c = '', box }) => <div className={box}><b className={'num ' + c}>{v}</b><span>{t}</span></div>;
+// Today in four boxes. The money ones open their page.
+export function Kpis({ go }) {
+  const k = totals();
+  return <div className="kpis" id="kpis"><Tile box="kpi" v={k.today} t="orders today" /><Tile box="kpi" v={k.pend} t="trips still to go" />
+    <button type="button" className="kpi" onClick={() => go('cash')}><b className="num">{rs(k.hand)}</b><span>cash in hand ›</span></button><button type="button" className="kpi" onClick={() => go('khata')}><b className="num bad">{rs(k.udhar)}</b><span>total udhar ›</span></button></div>;
+}
 export const DayName = ({ d }) => <><b>{nice(d)}</b>{d === T && <span className="tag">TODAY</span>}{isFri(d) && <span className="tag" style={{ color: 'var(--mute)' }}>OFF</span>}</>;
 // Below 700px a `stack` table shows each row as a small card, with the column name beside every value.
 export function Table({ head, className = '', stack, children }) {

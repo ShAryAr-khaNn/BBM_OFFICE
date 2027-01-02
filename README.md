@@ -24,7 +24,8 @@ React 18 + Vite app. Data aur login Supabase par (online), ya Docker mein (apne 
 - **Petroleum khata** (Byco): laya hua tel hamare stock mein aata hai, driver ko diya hua stock se katta hai. Apne driver par kuch nahi, apna loader wale ki hafte ki pay se litre × rate katta hai (kitna katna hai, Weekly trips par likhte hain). Byco ko di hui payment Cash book mein nahi jati; sirf "Paid cash now" wala tel kharch banta hai.
 - **Petroleum aur khuli hui bori ki apni table nahi**: yeh `stockIns` / `stockPays` ki rows hain jin par `k` (`fuelIn`, `fuelOut`, `fuelPay`, `open`) likha hai. Shuru ke litre `stockOpen` mein, rate `rates` mein `fuel|Diesel` jaise naam se. Is liye `schema.sql` dobara chalane ki zarurat nahi.
 - **Cement company ki payment** (`nc: 1`) sirf cement khata se katti hai. Purani payments jo Cash book mein thin, wahan hi rehti hain.
-- **Customer took it**: jo customer khud le jaye us par karaya aur driver ka trip nahi ginte.
+- **Cement company ka purana udhar** `stockOpen` mein `owe|Bestway cement` jaise naam se hai (`amt`, `date`). "We owe" mein jurta hai, Cash book aur stock ko nahi chherta. Sirf owner likhta hai.
+- **Customer took it**: jo customer khud le jaye us par karaya aur driver ka trip nahi ginte. Trolley ho aur maal bucket wala ho to app poochti hai kis ne bhari; bucket labour ne bhari to us ki ginti aur hafte ki pay mein jurti hai. Ye jawab trip ke `drv` mein likha jata hai (`Customer (bucket filled)` / `Customer (filled himself)`), kyunke server manager ko trip ka sirf `veh` aur `drv` badalne deta hai.
 
 ## Code par kaam karna
 Node 18 ya naya chahiye (`nvm use`). Pehle `./start.sh` (database), phir:

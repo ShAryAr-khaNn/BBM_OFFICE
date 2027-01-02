@@ -1,5 +1,5 @@
 // Every change a person can make. Each one edits S and ends with commit().
-import { BANK, MATS, S, T, LAB, addedMat, fuelHave, fuelOwe, r2, stockData, allOrders, amount, blockMax, capOf, discOf, gross, isDisc, isLoad, isOwnL, khata, matUsed, rs, salDue, byHand, cleanPhone, commit, delivered, hasRec, isMgr, labOf, lastOrder, load, oldOf, monName, nice, ordLocked, retd, salRows, toast, tripLocked, vehOf, vehRec, weekData, working } from './state.js';
+import { BANK, FILLED, MATS, S, T, LAB, addedMat, cemOld, selfDrv, fuelHave, fuelOwe, r2, stockData, allOrders, amount, blockMax, capOf, discOf, gross, isDisc, isLoad, isOwnL, khata, matUsed, rs, salDue, byHand, cleanPhone, commit, delivered, hasRec, isMgr, labOf, lastOrder, load, oldOf, monName, nice, ordLocked, retd, salRows, toast, tripLocked, vehOf, vehRec, weekData, working } from './state.js';
 import { billNo, noError, canon, uid } from './sync.js';
 
 const clean = s => String(s || '').trim().replace(/\s+/g, ' ');
@@ -78,10 +78,10 @@ export function discountOrder(id, amt) {
 export function removeDiscount(id) { if (ownerOnly()) return; S.cash = S.cash.filter(x => !(isDisc(x) && x.oid === id)); commit(); }
 
 /* ---------- trips on an order ---------- */
-export function deliver(o, { veh, drv, qty, trips, withId, rideIds }, date) {
-  if (veh === 'Self pickup') drv = 'Customer';
+export function deliver(o, { veh, drv, fill, qty, trips, withId, rideIds }, date) {
   const left = o.qty - delivered(o); if (left <= 0) return;
   const lo = withId && S.orders.find(x => x.id === withId);
+  if (veh === 'Self pickup') drv = selfDrv(lo || o, date, fill);
   if (lo) {   // cement bags going along with a trolley or loader: one trip
     lo.dels.push({ date, veh, drv, q: 1, cem: left + ' ' + o.mat + ' bags' }); o.dels.push({ date, veh, drv, q: left, ride: lo.id }); commit(); return;
   }
@@ -96,15 +96,15 @@ export function deliver(o, { veh, drv, qty, trips, withId, rideIds }, date) {
   if (isOwnL(drv) && !num(o.kar)) toast(`No karaya is written on this order, so ${drv} gets nothing for it. Add the karaya with Edit order.`);
   commit();
 }
-export function selfPick(o, qty, date) {
+export function selfPick(o, qty, date, fill) {
   const q = Math.min(o.qty - delivered(o), Math.floor(num(qty))); if (q < 1) { toast('Write how many the customer took.'); return false; }
-  o.dels.push({ date, veh: 'Self pickup', drv: 'Customer', q }); commit(); return true;
+  o.dels.push({ date, veh: 'Self pickup', drv: selfDrv(o, date, fill), q }); commit(); return true;
 }
 const riders = (o, t) => S.orders.flatMap(x => x.dels.filter(d => d.ride === o.id && d.date === t.date && d.veh === t.veh && d.drv === t.drv).map(d => ({ x, d })));
-export function editTrip(o, i, veh, drv, was) {
+export function editTrip(o, i, veh, drv, was, fill) {
   const t = o.dels[i]; if (stale(t, was)) return;
   if (isMgr() && tripLocked(t)) { toast('This is an old trip. Only the owner can change it.'); return; }
-  if (veh === 'Self pickup') drv = 'Customer';
+  if (veh === 'Self pickup') drv = selfDrv(o, t.date, fill);
   const also = riders(o, t); Object.assign(t, { veh, drv }); also.forEach(({ d }) => Object.assign(d, { veh, drv })); commit();
 }
 export function removeTrip(o, i, was) {
@@ -218,8 +218,9 @@ export function addMaterial(f) {
 }
 export function removeMaterial(m) {
   if (ownerOnly() || !addedMat(m) || matUsed(m)) return;
-  delete S.rates[m]; delete S.stock.open[m]; Object.keys(S.tripRate).forEach(k => { if (k.endsWith('|' + m)) delete S.tripRate[k]; }); commit(); toast(m + ' deleted');
+  delete S.rates[m]; delete S.stock.open[m]; delete S.stock.open['owe|' + m]; Object.keys(S.tripRate).forEach(k => { if (k.endsWith('|' + m)) delete S.tripRate[k]; }); commit(); toast(m + ' deleted');
 }
+export function setCemOld(m, v) { if (ownerOnly('Only the owner can write old udhar.')) return; S.stock.open['owe|' + m] = { amt: Math.max(0, num(v)), date: cemOld(m).date }; commit(); }
 export const setOpenStock = (m, v) => { S.stock.open[m] = num(v); commit(); };
 
 /* ---------- cement and its companies ---------- */
@@ -332,6 +333,8 @@ function fromArtifact(r) {
   const cash = [], own = new Map(r.orders.map(o => [o.id, o]));
   r.orders.forEach(o => { o.kl = 1; const d = Math.max(0, num(o.disc)), was = gross(o) - Math.min(d, gross(o)); delete o.disc; if (d) cash.push(discRow(o, d));
     const c = o.pay === 'Cash' && r.cash.find(x => x.cat === 'Cash sale' && !x.oid && x.name === o.name && x.date === o.date && num(x.amt) === was); if (c) c.oid = o.id; });
+  r.orders.concat((r.cancelled || []).map(c => c.o)).forEach(o => o.dels.forEach(d => { const fill = d.fill; delete d.fill; if (fill === undefined || d.veh !== 'Self pickup') return;
+    const was = d.drv; d.drv = FILLED[fill ? 1 : 0]; if (d.cem) r.orders.forEach(x => x.dels.forEach(c => { if (c.ride === o.id && c.date === d.date && c.veh === d.veh && c.drv === was) c.drv = d.drv; })); }));
   (r.kdisc || []).forEach(x => cash.push({ date: x.date, type: 'disc', cat: 'Discount', name: x.name, amt: num(x.amt), ...(own.has(x.oid) ? { oid: x.oid } : {}) }));
   r.cash.push(...cash); r.tripRate = r.tripRate || {};
   Object.entries(r.matRate || {}).forEach(([n, a]) => Object.entries(a || {}).forEach(([m, v]) => { r.tripRate[n + '|' + m] = v; }));
@@ -341,6 +344,7 @@ function fromArtifact(r) {
   r.fuel = { ins: rows(fu.ins, 'fuelIn'), outs: rows(fu.outs, 'fuelOut'), pays: rows(fu.pays, 'fuelPay') };
   st.open['fuel|owe'] = num(fu.open); Object.entries(fu.openL || {}).forEach(([f, v]) => { st.open['fuel|' + f] = num(v); });
   Object.entries(fu.rate || {}).forEach(([f, v]) => { r.rates['fuel|' + f] = { Litre: num(v) }; }); if (r.khulaRate) r.rates['khula|'] = { Bag: num(r.khulaRate) };
+  Object.entries(st.old || {}).forEach(([m, v]) => { st.open['owe|' + m] = { amt: num(v.amt), date: v.date || T }; }); delete st.old;
   r.cutPlan = { ...r.cutPlan, ...fu.plan };
   ['kdisc', 'matRate', 'mats', 'rateV', '_at', 'khulaRate'].forEach(k => delete r[k]);
 }

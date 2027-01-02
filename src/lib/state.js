@@ -114,7 +114,7 @@ export const blockMax = n => Number((vehOf(n) || {}).max) || 0;
 export const vehPick = ldr => { const a = S.vehicles.filter(v => !v.off), v = a.find(x => x.type === (ldr ? 'Loader' : 'Trolley')) || a[0]; return v ? v.n : Object.keys(VEH)[0]; };
 const allOrders = () => S.orders.concat(S.cancelled.map(c => c.o));
 export { allOrders };
-export const matUsed = m => allOrders().some(o => o.mat === m || o.mat2 === m) || S.stock.ins.concat(S.stock.pays, S.stock.opened).some(x => x.mat === m);
+export const matUsed = m => allOrders().some(o => o.mat === m || o.mat2 === m) || S.stock.ins.concat(S.stock.pays, S.stock.opened).some(x => x.mat === m) || cemOld(m).amt > 0;
 export const vehRec = n => allOrders().some(o => o.dels.some(d => d.veh === n)) || S.extra.some(x => x.veh === n);
 export const hasRec = n => S.orders.some(o => o.dels.some(d => d.drv === n)) || S.extra.some(x => x.drv === n) || S.fuel.outs.some(x => x.drv === n)
   || S.cash.some(c => ['Advance', 'Salary', 'Trip pay'].includes(c.cat) && (c.name === n || c.name.startsWith(n + ' (')))
@@ -212,15 +212,24 @@ export function totals() {
 // Labour with their own loader earn the whole karaya of what they deliver, not a trip rate. This is the karaya of one trip, with cement that rode along.
 export const isOwnL = n => (labOf(n) || {}).job === 'Own loader';
 const karPaid = (o, d) => Number(o.kar || 0) * karD(o, d) + (d.cem ? sum(S.orders, x => sum(x.dels, r => r.ride === o.id && o.dels.find(y => y.cem && y.date === r.date && y.veh === r.veh && y.drv === r.drv) === d ? Number(x.kar || 0) * karD(x, r) : 0)) : 0);
+// A customer may come with his own trolley while our bucket labour fills it. Who filled it is kept in the trip's driver,
+// because the server lets a manager change only the vehicle and the driver of a trip. Older trips just say 'Customer'.
+export const FILLED = ['Customer (filled himself)', 'Customer (bucket filled)'];
+export const buckOn = d => (LAB.find(l => l.job === 'Bucket' && onDay(l, d)) || {}).n || '';
+export const askFill = (o, d) => !!buckOn(d) && String(o.load).includes('Trolley') && FILLMATS.includes(o.mat) && (!o.mat2 || FILLMATS.includes(o.mat2));
+export const selfDrv = (o, d, fill) => askFill(o, d) ? FILLED[Number(fill) ? 1 : 0] : 'Customer';
+export const fillOf = t => t.veh === 'Self pickup' ? FILLED.indexOf(t.drv) : -1;   // 1 = bucket labour, 0 = customer, -1 = not written
+export const drvTxt = t => t.veh === 'Self pickup' ? 'Customer' : t.drv;
 export function allTrips() {
   const a = [];
-  S.orders.forEach(o => o.dels.forEach(d => { if (!d.ride && d.veh !== 'Self pickup') a.push({ ...d, kp: karPaid(o, d), name: o.name, mat: matTxt(o) + (d.cem ? ' + ' + d.cem : ''), load: o.load, m1: o.mat, m2: o.mat2 || '' }); }));
+  S.orders.forEach(o => o.dels.forEach(d => { const self = d.veh === 'Self pickup'; if (!d.ride && (!self || fillOf(d) === 1)) a.push({ ...d, drv: drvTxt(d), self, kp: karPaid(o, d), name: o.name, mat: matTxt(o) + (d.cem ? ' + ' + d.cem : ''), load: o.load, m1: o.mat, m2: o.mat2 || '' }); }));
   S.extra.forEach(x => a.push({ ...x, kp: Number(x.kar || 0) * Number(x.q), name: x.note || 'Other trip', mat: '', load: 'Full Trolley', extra: x }));
   return a;
 }
 export const tc = t => isLoad(t.load) ? Number(t.q) : 1;
+export const tcOurs = t => t.self ? 0 : tc(t);   // a trolley the customer took is filled by us, but is not our trip
 export const nTrips = (o, ds) => sum(ds, d => d.ride || d.veh === 'Self pickup' ? 0 : tc({ load: o.load, q: d.q }));
-const isFill = t => TROL.includes(t.veh) && String(t.load).includes('Trolley') && (!t.m1 || FILLMATS.includes(t.m1)) && (!t.m2 || FILLMATS.includes(t.m2));
+const isFill = t => (t.self || TROL.includes(t.veh)) && String(t.load).includes('Trolley') && (!t.m1 || FILLMATS.includes(t.m1)) && (!t.m2 || FILLMATS.includes(t.m2));
 export const tripsFor = (n, list) => { const l = labOf(n); return list.filter(t => l && l.job === 'Bucket' ? isFill(t) && onDay(l, t.date) : t.drv === n); };
 export const countFor = (n, list) => sum(tripsFor(n, list), tc);
 // A worker's own rate for one material is kept in S.tripRate as 'name|material'. Without one, his usual rate counts.
@@ -263,6 +272,8 @@ export function salRows(mon) {
 export const salDue = mon => salRows(mon).filter(r => { const l = labOf(r.n) || {}; return !r.paid && r.net > 0 && !(l.left && l.left < mon + '-01'); });
 
 /* ---------- cement ---------- */
+// What we owed a cement company before this khata, and the day it was written.
+export const cemOld = m => ({ amt: 0, date: T, ...S.stock.open['owe|' + m] });
 export const stockData = () => CEM.map(m => {
   const ord = S.orders.filter(o => o.mat === m), open = Number(S.stock.open[m] || 0), inn = sum(S.stock.ins.filter(x => x.mat === m), x => x.bags);
   const ret = sum(ord, retd), out = sum(ord, delivered), booked = sum(ord, o => Math.max(0, o.qty - delivered(o))), opened = -sum(S.stock.opened.filter(x => x.mat === m), x => x.bags), have = open + inn - out + ret - opened;

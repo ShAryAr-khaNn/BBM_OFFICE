@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { CEM, LOADS, LOADCAP, MATS, S, T, daysBack, delivered, gross, isHalf, isLoad, isMgr, karN, karT, khata, kindOf, loadTxt, longDay, matTxt, nTrips, nice, phoneOf, cleanPhone, rateFor, rateOf, rs, stockData, sum, toast, totals, useStore } from '../lib/state.js';
+import { CEM, LOADS, LOADCAP, MATS, S, T, daysBack, delivered, gross, isHalf, isLoad, isMgr, karN, karT, khata, kindOf, loadTxt, longDay, matTxt, nTrips, nice, phoneOf, cleanPhone, rateFor, rateOf, rs, stockData, sum, toast, useStore } from '../lib/state.js';
 import { addOrder, restoreOrder } from '../lib/actions.js';
-import { Bal, Btn, Choice, DayBar, DayName, Field, Fold, Num, Pick, Table, Text, Tile, toTop, useForm, useKept } from '../components.jsx';
+import { Bal, Btn, Choice, DayBar, DayName, Field, Fold, Kpis, Num, Pick, Table, Text, toTop, useForm, useKept } from '../components.jsx';
 import Bill from './Bill.jsx';
 import MatForm from './Material.jsx';
 import OrderCard, { paySum } from './OrderCard.jsx';
@@ -64,7 +64,7 @@ function NewOrder({ day, after }) {
 export default function Orders({ go: openTab }) {
   useStore();
   const [day, setDay] = useKept('day', T), [filter, setFilter] = useKept('filter', 'all'), [open, setOpen] = useState(null), [bill, setBill] = useState(null), [adding, setAdding] = useState(false);
-  const go = d => { setDay(d); setOpen(null); }, k = totals();
+  const go = d => { setDay(d); setOpen(null); };
   const all = [...S.orders].sort((a, b) => b.id - a.id), today = all.filter(o => o.date === day), is = { all: () => true, pending: o => delivered(o) < o.qty, done: o => delivered(o) >= o.qty };
   const list = today.filter(is[filter]);
   const older = day === T ? all.filter(o => o.date < T && delivered(o) < o.qty) : [], gone = S.cancelled.filter(c => c.o.date === day);
@@ -72,8 +72,7 @@ export default function Orders({ go: openTab }) {
   const cards = a => <div className="cards">{a.map(o => <OrderCard key={o.id} {...{ o, day, open, setOpen }} showBill={setBill} />)}</div>;
   return <>
     <Btn className="newbtn" aria-expanded={adding} onClick={() => { setAdding(!adding); setTimeout(() => { const f = document.getElementById('of'); if (!adding && f) { f.closest('.panel').scrollIntoView({ block: 'start' }); document.getElementById('o-name').focus({ preventScroll: true }); } }); }}>{adding ? '✕ Close new order' : '+ New order'}</Btn>
-    <div className="kpis" id="kpis"><Tile box="kpi" v={k.today} t="orders today" /><Tile box="kpi" v={k.pend} t="trips still to go" />
-      <button type="button" className="kpi" onClick={() => openTab('cash')}><b className="num">{rs(k.hand)}</b><span>cash in hand ›</span></button><button type="button" className="kpi" onClick={() => openTab('khata')}><b className="num bad">{rs(k.udhar)}</b><span>total udhar ›</span></button></div>
+    <Kpis go={openTab} />
     <div className="panel mb"><DayBar title={day === T ? 'Today' : longDay(day)} day={day} set={go} />
       <p className="line"><span><b>{today.length}</b> orders</span><span><b>{tripsOn(day)}</b> {tripsOn(day) === 1 ? 'trip' : 'trips'} delivered</span><span>Cash <b className="num ok">{rs(paySum(today, 'Cash'))}</b></span><span>Khata <b className="num bad">{rs(paySum(today, 'Khata'))}</b></span></p></div>
     <div className="desk"><div className={'ask' + (adding ? ' open' : '')}><NewOrder day={day} after={() => { setFilter('all'); setAdding(false); }} /></div>

@@ -3,7 +3,7 @@ import { T, isMgr, nice, ui, useStore } from './lib/state.js';
 import { backup, importFile } from './lib/actions.js';
 import { canAsk, install, installed, isApple } from './lib/install.js';
 import { logout } from './lib/sync.js';
-import { Btn } from './components.jsx';
+import { Btn, Kpis } from './components.jsx';
 import Login from './Login.jsx';
 import Orders from './screens/Orders.jsx';
 import Khata from './screens/Khata.jsx';
@@ -31,6 +31,7 @@ const GROUPS = [
     ['settings', 'Backup & account', 'Backup and log out', Settings, 'M12 3v11M8 10l4 4 4-4M4 16v4h16v-4']]]
 ];
 const TABS = GROUPS.flatMap(g => g[1]), PHONE = { orders: 'Orders', khata: 'Khata', cash: 'Cash', trips: 'Trips' };
+const OWN_TOP = ['', 'orders', 'users', 'settings'];   // Roznamcha shows the four boxes itself, below its big button
 const firstTab = () => { try { return localStorage.getItem('bbm-view'); } catch (e) { return null; } };
 const Icon = ({ d }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 
@@ -63,7 +64,7 @@ export default function App() {
     </nav>
     <div className="page">
       <header className="top"><div><h1>{name}</h1><p>{sub}</p></div><div className="when"><b>{nice(T)}</b><span id="syncmsg" className={fine ? 'fine' : 'warn'} role="status">{ui.msg}</span></div></header>
-      <main><section id="screen"><Screen go={open} /></section></main>
+      <main><section id="screen">{!OWN_TOP.includes(key) && <Kpis go={open} />}<Screen go={open} /></section></main>
     </div>
     <nav className="bottom" aria-label="Main sections">{TABS.filter(t => PHONE[t[0]]).map(t => item(t, true))}
       <button type="button" id="more" aria-expanded={more} aria-current={!PHONE[key] ? 'page' : undefined} onClick={() => setMore(!more)}><Icon d={more ? 'M6 6l12 12M18 6L6 18' : 'M4 7h16M4 12h16M4 17h16'} />{more ? 'Close' : 'More'}</button></nav>

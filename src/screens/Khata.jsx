@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { S, T, amount, delivered, isDisc, isMgr, isOld, karD, karN, karT, khata, loadTxt, matTxt, nice, oldOf, period, phoneOf, rs, shift, sum, toast, unit, useStore } from '../lib/state.js';
+import { S, T, amount, delivered, isDisc, isMgr, isOld, drvTxt, karD, karN, karT, khata, loadTxt, matTxt, nice, oldOf, period, phoneOf, rs, shift, sum, toast, unit, useStore } from '../lib/state.js';
 import { payKhata, setOld } from '../lib/actions.js';
 import { billKhata } from '../lib/bill.js';
 import { Bal, Btn, Choice, DateIn, Fold, Help, Num, Pick, Table, Text, Tile, toTop, useForm, useKept } from '../components.jsx';
@@ -67,7 +67,7 @@ function Customer({ name, k, all, close, rename, showBill }) {
       {from && <tr><td className="num">Before</td><td>Udhar before {nice(from)}</td><td /><td /><td className="r"><b><Bal n={per.open} /></b></td></tr>}</Table>
     {pend.length > 0 && <><h3 className="sub">Ordered, still to deliver</h3><ul className="trips">{pend.map(o => <li key={o.id}><span>{matTxt(o)} · {loadTxt(o)} · {o.qty - delivered(o)} of {o.qty} left</span><span>{nice(o.date)}</span></li>)}</ul></>}
     <Fold className="fold mt" title={'Every delivery and who took it' + (on ? ' (these dates)' : '')}>{rows.length ? <Table stack head={['Date', 'Material', '>Qty', 'Delivered by', '>Amount', 'Cash / Khata']}>{rows.map(({ d, o, kar }, i) => { const back = d.q < 0; return <tr key={i}><td className="num">{nice(d.date)}</td><td>{matTxt(o)}<br /><small>{back ? 'Bags returned' : loadTxt(o)}</small></td>
-      <td className={'r num' + (back ? ' bad' : '')}>{d.q} {unit(o.load, Math.abs(Number(d.q)))}</td><td><b>{d.drv}</b><br /><small>{d.veh}</small></td>
+      <td className={'r num' + (back ? ' bad' : '')}>{d.q} {unit(o.load, Math.abs(Number(d.q)))}</td><td><b>{drvTxt(d)}</b><br /><small>{d.veh}</small></td>
       <td className="r num">{back ? '−' + rs(-Number(d.q) * o.rate) : rs(Number(d.q) * o.rate + kar)}{kar > 0 && <><br /><small>incl. karaya {rs(kar)}</small></>}</td><td><Pill pay={o.pay} /></td></tr>; })}</Table> : <p className="note">Nothing delivered yet.</p>}</Fold>
     {cash > 0 && <p className="note">They also bought for {rs(cash)} in cash. That is not part of this khata.</p>}
   </div>;
