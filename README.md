@@ -87,6 +87,8 @@ Vercel par sirf page chalta hai, database nahi. Is liye database online (Supabas
    - `SUPABASE_SECRET_KEY` = **Secret key** (Sensitive mark karein). Ye sirf server par rehti hai, app ke **Users** page ke liye: owner wahin se login bana, badal aur hata sakta hai. Is naam ke aage `VITE_` kabhi na lagayein, warna key sab ko nazar aa jayegi.
 3. **Deploy**. Project URL pehle se `.env.production` mein hai (doosra Supabase project ho to wahan badlein). Variables baad mein badlein to **Redeploy** karna parta hai.
 
+Sara data mitana ho (demo ke baad): `https://bbm-office.vercel.app/#clear-all-data` Owner ke login se kholein. Yeh button app ke kisi menu mein nahi hai.
+
 PC ka data online le jana ho: local app mein **Download backup**, phir online app mein Owner se **Import backup**.
 
 ## Yaad rakhein

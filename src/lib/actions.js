@@ -347,7 +347,7 @@ function fromArtifact(r) {
 export function clearAll() { if (!ownerOnly()) load(null); }
 export async function importFile(file) {
   if (ownerOnly()) return;
-  if (S.orders.length || S.cash.length) { toast('There are already entries here. Clear all data first, then import.'); return; }
+  if (S.orders.length || S.cash.length) { toast('There are already entries here. A backup can only be imported into an empty register.'); return; }
   try {
     let r = JSON.parse(await file.text()); if (r && typeof r.json === 'string') r = JSON.parse(r.json);
     if (!r || !Array.isArray(r.orders) || !Array.isArray(r.cash) || !r.rates) throw new Error();

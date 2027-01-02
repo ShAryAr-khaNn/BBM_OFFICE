@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { T, isMgr, nice, ui, useStore } from './lib/state.js';
-import { backup, clearAll, importFile } from './lib/actions.js';
+import { backup, importFile } from './lib/actions.js';
 import { canAsk, install, installed, isApple } from './lib/install.js';
 import { logout } from './lib/sync.js';
-import { Btn, Sure } from './components.jsx';
+import { Btn } from './components.jsx';
 import Login from './Login.jsx';
 import Orders from './screens/Orders.jsx';
 import Khata from './screens/Khata.jsx';
@@ -18,6 +18,7 @@ import Vehicles from './screens/Vehicles.jsx';
 import TripRates from './screens/TripRates.jsx';
 import Rates from './screens/Rates.jsx';
 import Users from './screens/Users.jsx';
+import ClearData, { closeClearLink, useClearLink } from './screens/ClearData.jsx';
 
 // key, name, small explanation, screen, icon (a 24 x 24 line drawing)
 const GROUPS = [
@@ -43,16 +44,14 @@ function Settings() {
     <div className="panel mb"><h2>Backup</h2><p className="lead">Download a copy of the whole register and keep it somewhere safe.</p>
       <div className="foot"><Btn onClick={backup}>Download backup</Btn>{!isMgr() && <><Btn ghost onClick={() => file.current.click()}>Import backup</Btn>
         <input ref={file} type="file" id="imp-f" accept=".json,application/json" className="hidden" aria-label="Backup file" onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); }} /></>}</div></div>
-    {!isMgr() && <div className="panel danger"><h2>Delete everything</h2><p className="lead">This removes every order, khata and cash entry for everyone. Download a backup first.</p>
-      <div className="foot"><Sure className="btn ghost red" ask="Tap again to delete ALL data" onSure={clearAll}>Clear all data</Sure></div></div>}
   </>;
 }
 
 export default function App() {
   useStore();
   const [view, setView] = useState(firstTab), [more, setMore] = useState(false);
-  const [key, name, sub, Screen] = TABS.find(t => t[0] === view) || TABS[0];
-  const open = k => { setMore(false); setView(k); try { localStorage.setItem('bbm-view', k); } catch (e) { /* private window */ } window.scrollTo({ top: 0 }); };
+  const [key, name, sub, Screen] = useClearLink() ? ['', 'Clear all data', 'Only for the owner', ClearData] : TABS.find(t => t[0] === view) || TABS[0];
+  const open = k => { closeClearLink(); setMore(false); setView(k); try { localStorage.setItem('bbm-view', k); } catch (e) { /* private window */ } window.scrollTo({ top: 0 }); };
   const toast = ui.toast && <div id="toast" role="status">{ui.toast}</div>;
   if (ui.login.show) return <><Login />{toast}</>;
   const item = ([k, n, , , d], short) => <button key={k} type="button" data-v={k} aria-current={k === key ? 'page' : undefined} onClick={() => open(k)}><Icon d={d} />{short === true ? PHONE[k] : n}</button>;

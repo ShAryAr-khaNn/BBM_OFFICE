@@ -215,3 +215,5 @@ tr.in td{background:var(--soft);font-size:15px}tr.in td:first-child{padding-left
 .bori{display:flex;gap:8px;align-items:end;margin-top:12px;flex-wrap:wrap}.bori label{flex:1 1 130px;max-width:220px}
 .owes{margin:14px 0 0;max-width:62ch}.trips.one li>span:last-child{white-space:nowrap;flex:none}
 @media(max-width:1080px){.two.fuel2{grid-template-columns:minmax(0,1fr)}}
+.wipe{background:var(--bad);border-color:var(--bad);color:#fff}
+.askbox{border:1px solid var(--line);border-radius:14px;padding:20px;background:var(--card);color:var(--ink);width:min(440px,calc(100vw - 32px))}.askbox::backdrop{background:rgb(0 0 0/.5)}.askbox .foot{margin-top:18px}.askbox .foot .btn{flex:1 1 150px}
