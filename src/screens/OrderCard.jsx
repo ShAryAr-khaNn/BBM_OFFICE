@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { DRIVERS, LOADCAP, LOADS, MATS, OWNV, S, VEH, amount, blockMax, cemFor, delivered, discOf, estTrips, isHalf, isLdr, isLoad, isMgr, karN, karT, ldrFor, loadTxt, matTxt, nTrips, nice, ordLocked, phoneOf, rateFor, retd, rs, tripLocked, unit, vehPick } from '../lib/state.js';
+import { DRIVERS, LOADCAP, LOADS, MATS, OWNV, S, VEH, amount, blockMax, cemFor, delivered, discOf, estTrips, isHalf, isLdr, isLoad, isMgr, karN, karT, ldrFor, loadTxt, matTxt, nTrips, nice, ordLocked, phoneOf, rateFor, retd, rs, tripLocked, unit, vehList, vehPick } from '../lib/state.js';
 import { cancelOrder, deliver, editOrder, editTrip, removeReturn, removeTrip, returnBags, selfPick, snap, switchPay } from '../lib/actions.js';
 import { billDay, billOrder } from '../lib/bill.js';
 import { NameForm, Phone, PhoneForm } from './Phone.jsx';
@@ -11,9 +11,9 @@ function DeliverForm({ o, day, done }) {
   const limits = OWNV.filter(blockMax);
   const save = () => { deliver(o, { ...f, withId: lo && f.withLo ? lo.id : null, rideIds: rides.filter(c => !f.off.includes(c.id)).map(c => c.id) }, day); done(); };
   return <div className="dform">
-    <Pick label="Vehicle" v={f.veh} set={veh => set({ veh, drv: VEH[veh] || f.drv, trips: estTrips(veh, o.load, Number(f.qty)) })} list={Object.keys(VEH)} />
-    <Pick label="Driver" v={f.drv} set={drv => set({ drv })} list={DRIVERS} />
-    <Num label={L ? 'Trips' : 'Quantity'} min="1" v={f.qty} set={qty => set({ qty, trips: estTrips(f.veh, o.load, Number(qty)) })} />
+    <Pick label="Vehicle" v={f.veh} set={veh => set({ veh, drv: VEH[veh] || f.drv, trips: estTrips(veh, o.load, Number(f.qty)) })} list={vehList()} />
+    {f.veh !== 'Self pickup' && <Pick label="Driver" v={f.drv} set={drv => set({ drv })} list={DRIVERS} />}
+    <Num label={L && f.veh !== 'Self pickup' ? 'Trips' : 'Quantity'} min="1" v={f.qty} set={qty => set({ qty, trips: estTrips(f.veh, o.load, Number(qty)) })} />
     {!L && f.veh !== 'Self pickup' && <Num label="Trips" min="1" v={f.trips} set={trips => set({ trips })} />}
     {lo && <Check on={f.withLo} set={withLo => set({ withLo })}>Send with {matTxt(lo)} on the same trip (logs that trip too, counted as 1 trip)</Check>}
     {rides.map(c => <Check key={c.id} on={!f.off.includes(c.id)} set={on => set({ off: on ? f.off.filter(x => x !== c.id) : [...f.off, c.id] })}>Send {c.qty - delivered(c)} {c.mat} bags on this same trip (counted as 1 trip)</Check>)}
@@ -43,12 +43,21 @@ function EditForm({ o, close }) {
 function TripForm({ o, i, close }) {
   const t = o.dels[i], [was] = useState(() => snap(t)), [f, set] = useForm({ veh: t.veh, drv: t.drv });
   return <li style={{ display: 'block', border: 0, padding: 0 }}><div className="dform" style={{ margin: '4px 0 8px' }}>
-    <Pick label="Vehicle" v={f.veh} set={veh => set({ veh, drv: VEH[veh] || f.drv })} list={Object.keys(VEH)} />
-    <Pick label="Driver" v={f.drv} set={drv => set({ drv })} list={DRIVERS} />
+    <Pick label="Vehicle" v={f.veh} set={veh => set({ veh, drv: VEH[veh] || (DRIVERS.includes(f.drv) ? f.drv : DRIVERS[0] || '') })} list={vehList()} />
+    {f.veh !== 'Self pickup' && <Pick label="Driver" v={f.drv} set={drv => set({ drv })} list={DRIVERS} />}
     <Btn onClick={() => { editTrip(o, i, f.veh, f.drv, was); close(); }}>Save</Btn>
     {!isMgr() && <Sure className="btn ghost red" ask="Tap again to remove" onSure={() => { removeTrip(o, i, was); close(); }}>Remove trip</Sure>}
     <Btn ghost onClick={close}>Close</Btn>
   </div></li>;
+}
+// The customer came with his own vehicle.
+function SelfForm({ o, day, close }) {
+  const max = o.qty - delivered(o), [q, set] = useState(max);
+  return <div className="dform">
+    <Num label={`How many ${unit(o.load, 2)} did the customer take?`} min="1" max={max} v={q} set={set} />
+    <Btn onClick={() => { if (selfPick(o, q, day)) close(); }}>Save</Btn><Btn ghost onClick={close}>Close</Btn>
+    <p className="note wide">{o.kl ? 'No karaya and no driver trip is counted for what the customer takes.' : 'No driver trip is counted for what the customer takes.'}</p>
+  </div>;
 }
 function ReturnForm({ o, day, close }) {
   const max = delivered(o) - retd(o), [q, set] = useState(max);
@@ -75,16 +84,17 @@ export default function OrderCard({ o, day, open, setOpen, showBill }) {
     {rides.length > 0 && <div className="what" style={{ margin: '8px 0 0' }}>Can take {rides.map(c => c.qty - delivered(c) + ' ' + c.mat + ' bags').join(' and ')} on the same trip</div>}
     {o.notes && <div className="what" style={{ margin: '8px 0 0' }}>Note: {o.notes}</div>}
     {o.dels.length > 0 && <ul className="trips">{o.dels.map((t, i) => is('trip' + i) ? <TripForm key={i} o={o} i={i} close={close} /> : <li key={i}>
-      <span>{L ? t.q + (Number(t.q) === 1 ? ' trip' : ' trips') : t.q + ' ' + unit(o.load, t.q)} · {t.veh === 'Self pickup' ? <b>Customer took it</b> : <><b>{t.veh}</b> · {t.drv}</>}{t.cem && <> · <b>+ {t.cem}</b></>}{t.ride ? ' · went on the same trip' : ''}</span>
+      <span>{L && t.veh !== 'Self pickup' ? t.q + (Number(t.q) === 1 ? ' trip' : ' trips') : t.q + ' ' + unit(o.load, t.q)} · {t.veh === 'Self pickup' ? <b>Customer took it</b> : <><b>{t.veh}</b> · {t.drv}</>}{t.cem && <> · <b>+ {t.cem}</b></>}{t.ride ? ' · went on the same trip' : ''}</span>
       <span>{nice(t.date)}{!t.ride && !(isMgr() && tripLocked(t)) && <> <Btn ghost className="sm" aria-label="Change vehicle" onClick={() => show('trip' + i)}>Change</Btn></>}</span></li>)}</ul>}
     {rt > 0 && <ul className="trips">{o.rets.map((r, i) => <li key={i}><span><b className="bad">{r.q} bags returned</b> · {rs(r.q * o.rate)} {o.pay === 'Khata' ? 'cut from khata' : 'given back in cash'}</span><span>{nice(r.date)}{!isMgr() && <> <X label="Remove return" onClick={() => removeReturn(o, r)} /></>}</span></li>)}</ul>}
     {is('deliver') && !done && <DeliverForm o={o} day={day} done={close} />}
+    {is('self') && !done && <SelfForm o={o} day={day} close={close} />}
     {is('edit') && <EditForm o={o} close={close} />}
     {is('name') && <NameForm name={o.name} close={close} />}
     {is('phone') && <PhoneForm name={o.name} close={close} />}
     {is('return') && <ReturnForm o={o} day={day} close={close} />}
     <div className="foot">
-      {!done && !is('deliver') && <><Btn onClick={() => show('deliver')}>Deliver</Btn>{!L && <Btn ghost onClick={() => { selfPick(o, day); close(); }}>Customer took it</Btn>}</>}
+      {!done && !is('deliver') && <><Btn onClick={() => show('deliver')}>Deliver</Btn>{!is('self') && <Btn ghost onClick={() => { if (o.qty - d > 1) show('self'); else { selfPick(o, 1, day); close(); } }}>Customer took it</Btn>}</>}
       <Btn ghost onClick={() => showBill(billOrder(o))}>Bill</Btn>
       <Btn ghost aria-expanded={is('more')} onClick={() => is('more') ? close() : show('more')}>{is('more') ? 'Less' : 'More'}</Btn>
     </div>

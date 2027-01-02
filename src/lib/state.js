@@ -27,6 +27,7 @@ export { sum };
 const BASE_M = ['Bareek rait', 'Moti rait', 'Crush', 'Mitti', 'Malba', 'Pain', 'Bestway cement', 'Cherat cement', 'Block 4x9x12', 'Block 5x9x12', 'Block 6x8x12'];
 export const LOADS = ['Half Trolley', 'Full Trolley', 'Half Loader', 'Full Loader', 'Half n Half Trolley', 'Half n Half Loader', 'Bag', 'Piece'];
 const BASE_C = ['Bestway cement', 'Cherat cement'];
+export const FUELS = ['Petrol', 'Diesel'];
 export const VTYPES = { Trolley: 'Tractor trolley', Loader: 'Loader', Dumper: 'Dumper', Other: 'Other' };
 export const JOBS = { 'Driver': 'Driver', 'Bucket': 'Bucket (fills trolleys)', 'Own loader': 'Own loader (gets the karaya)' };
 const BASE_F = ['Bareek rait', 'Moti rait', 'Mitti', 'Malba', 'Crush', 'Pain'];
@@ -59,10 +60,12 @@ export function setS(s) {
   S = s || sample();
   const std = rateDefault();
   S.rates = S.rates || {}; BASE_M.forEach(m => { if (!S.rates[m]) S.rates[m] = std[m]; });
+  // Always there, because a manager may change a rate but may not bring back one that the owner cleared away.
+  ['khula|', ...FUELS.map(f => 'fuel|' + f)].forEach(k => { S.rates[k] = S.rates[k] || {}; });
   ['tripRate', 'salary', 'cuts', 'cutPlan', 'paidWeeks'].forEach(k => { S[k] = S[k] || {}; });
   ['extra', 'cancelled'].forEach(k => { S[k] = S[k] || []; });
   S.stock = S.stock || {}; S.stock.ins = S.stock.ins || []; S.stock.pays = S.stock.pays || [];
-  S.stock.open = S.stock.open || {};
+  S.stock.open = S.stock.open || {}; S.stock.opened = S.stock.opened || []; S.fuel = { ins: [], outs: [], pays: [], ...S.fuel };
   if (!Array.isArray(S.labour)) S.labour = labDefault();
   if (!Array.isArray(S.vehicles)) S.vehicles = vehDefault();
   derive();
@@ -111,9 +114,9 @@ export const blockMax = n => Number((vehOf(n) || {}).max) || 0;
 export const vehPick = ldr => { const a = S.vehicles.filter(v => !v.off), v = a.find(x => x.type === (ldr ? 'Loader' : 'Trolley')) || a[0]; return v ? v.n : Object.keys(VEH)[0]; };
 const allOrders = () => S.orders.concat(S.cancelled.map(c => c.o));
 export { allOrders };
-export const matUsed = m => allOrders().some(o => o.mat === m || o.mat2 === m) || S.stock.ins.concat(S.stock.pays).some(x => x.mat === m);
+export const matUsed = m => allOrders().some(o => o.mat === m || o.mat2 === m) || S.stock.ins.concat(S.stock.pays, S.stock.opened).some(x => x.mat === m);
 export const vehRec = n => allOrders().some(o => o.dels.some(d => d.veh === n)) || S.extra.some(x => x.veh === n);
-export const hasRec = n => S.orders.some(o => o.dels.some(d => d.drv === n)) || S.extra.some(x => x.drv === n)
+export const hasRec = n => S.orders.some(o => o.dels.some(d => d.drv === n)) || S.extra.some(x => x.drv === n) || S.fuel.outs.some(x => x.drv === n)
   || S.cash.some(c => ['Advance', 'Salary', 'Trip pay'].includes(c.cat) && (c.name === n || c.name.startsWith(n + ' (')))
   || Object.keys(S.cuts).some(k => k.endsWith('|' + n)) || (isBucket(n) && allTrips().some(t => isFill(t) && onDay(labOf(n), t.date)));
 
@@ -167,8 +170,9 @@ export const isBought = c => c.cat === 'Khata' || c.cat === 'Bought for customer
 export const isOld = c => c.type === 'old';
 export const isMoney = c => c.type === 'in' || c.type === 'out';
 export const oldOf = name => S.cash.find(c => isOld(c) && c.name === name);
+export const BANK = 'Deposited in BBM bank';
 // Written by hand in the Cash book, so it can be corrected there. The rest belong to an order, a salary, a week or a company payment.
-export const byHand = c => isDisc(c) || ['Khata payment', 'Other wasool', 'Other kharch', 'Advance'].includes(c.cat) || isBought(c) || (['Salary', 'Trip pay'].includes(c.cat) && !/ \(.+\)$/.test(c.name));
+export const byHand = c => isDisc(c) || ['Khata payment', 'Other wasool', 'Other kharch', 'Advance', BANK].includes(c.cat) || isBought(c) || (['Salary', 'Trip pay'].includes(c.cat) && !/ \(.+\)$/.test(c.name));
 // Is this discount on the khata? One given on a cash order is already in that order's total.
 const khataDisc = () => { const cash = new Set(S.orders.filter(o => o.pay === 'Cash').map(o => o.id)); return c => isDisc(c) && !(c.oid && cash.has(c.oid)); };
 export function khata() {
@@ -226,9 +230,17 @@ const drvIn = a => a.map(t => t.drv).filter(n => n && n !== 'Customer');
 export const namesOn = (d, trips) => [...new Set(LAB.filter(l => onDay(l, d)).map(l => l.n).concat(drvIn(trips)))];
 export function weekData(w, trips = allTrips()) {
   const days = [0, 1, 2, 3, 4, 5, 6].map(i => shift(w, i)), end = days[6], inWk = trips.filter(t => t.date >= w && t.date <= end);
-  const names = [...new Set(LAB.filter(l => inSpan(l, w, end)).map(l => l.n).concat(drvIn(inWk)))];
-  const rows = names.map(n => { const per = days.map(d => countFor(n, inWk.filter(t => t.date === d))), c = sum(per, x => x), r = Number(S.tripRate[n] || 0); return { n, per, c, r, pay: Math.round(sum(tripsFor(n, inWk), t => tripPay(n, t))) }; });
-  return { days, inWk, rows, total: sum(rows, r => r.c), pay: sum(rows, r => r.pay) };
+  const names = [...new Set(LAB.filter(l => inSpan(l, w, end)).map(l => l.n).concat(drvIn(inWk)))], done = S.paidWeeks[w];
+  const rows = names.map(n => { const per = days.map(d => countFor(n, inWk.filter(t => t.date === d))), c = sum(per, x => x), r = Number(S.tripRate[n] || 0); const pay = Math.round(sum(tripsFor(n, inWk), t => tripPay(n, t))); return { n, per, c, r, pay, ...fuelCutOf(n, w, end, pay, done) }; });
+  return { days, inWk, rows, total: sum(rows, r => r.c), pay: sum(rows, r => r.pay), net: sum(rows, r => r.net) };
+}
+// Petroleum a worker with his own loader took is cut from his weekly pay: all of it, or as much as was written for that week.
+// due = what he took and has not paid, cut = taken off this week, net = what he gets in hand, left = goes to the next week.
+function fuelCutOf(n, w, end, pay, done) {
+  const open = Math.max(0, fuelDue(n, end));
+  if (done) { const cut = Number(((done.items || []).find(i => i.n === n) || {}).cut || 0); return { due: open + cut, cut, left: open, net: pay - cut }; }
+  const plan = S.cutPlan[w + '|' + n], cut = Math.min(open, pay, plan === undefined || plan === '' ? open : Math.max(0, Number(plan) || 0));
+  return { due: open, cut, left: open - cut, net: pay - cut };
 }
 
 /* ---------- salary ---------- */
@@ -253,8 +265,23 @@ export const salDue = mon => salRows(mon).filter(r => { const l = labOf(r.n) || 
 /* ---------- cement ---------- */
 export const stockData = () => CEM.map(m => {
   const ord = S.orders.filter(o => o.mat === m), open = Number(S.stock.open[m] || 0), inn = sum(S.stock.ins.filter(x => x.mat === m), x => x.bags);
-  const ret = sum(ord, retd), out = sum(ord, delivered), booked = sum(ord, o => Math.max(0, o.qty - delivered(o))), have = open + inn - out + ret;
-  return { m, open, inn, out, ret, have, booked, free: have - booked };
+  const ret = sum(ord, retd), out = sum(ord, delivered), booked = sum(ord, o => Math.max(0, o.qty - delivered(o))), opened = -sum(S.stock.opened.filter(x => x.mat === m), x => x.bags), have = open + inn - out + ret - opened;
+  return { m, open, inn, out, ret, opened, have, booked, free: have - booked };
 });
+
+/* ---------- petroleum (bought from Byco) ---------- */
+// The litres at the start and the old udhar sit in S.stock.open, the last rate in S.rates, each under a 'fuel|' name that no material can have.
+export const r2 = n => Math.round(n * 100) / 100;
+export const litres = a => r2(sum(a, x => x.lit));
+export const fuelStart = k => Number(S.stock.open['fuel|' + k] || 0);
+export const fuelRate = f => (S.rates['fuel|' + f] || {}).Litre || '';
+export const khulaRate = () => (S.rates['khula|'] || {}).Bag || 200;
+export const fuelHave = f => r2(fuelStart(f) + litres(S.fuel.ins.filter(x => x.mat === f)) - litres(S.fuel.outs.filter(x => x.mat === f)));
+export const fuelOwe = () => fuelStart('owe') + sum(S.fuel.ins.filter(x => !x.paid), x => x.amt) - sum(S.fuel.pays, x => x.amt);
+export const fuelCutDone = n => sum(Object.values(S.paidWeeks), p => sum((p.items || []).filter(i => i.n === n), i => i.cut));
+// Only labour with their own loader pay for it, so only their entries have an `amt`.
+export const fuelDue = (n, end = '9999') => sum(S.fuel.outs.filter(x => x.drv === n && x.date <= end), x => x.amt) - fuelCutDone(n);
+export const fuelVeh = n => { const l = labOf(n) || {}; return l.job === 'Bucket' ? 'Bucket' : l.job === 'Own loader' ? n + "'s loader" : l.veh || ''; };
+export const vehList = () => Object.keys(VEH).map(v => [v, v === 'Self pickup' ? 'Customer took it' : v]);
 
 setS(null);

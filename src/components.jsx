@@ -27,12 +27,12 @@ export function Pick({ label, v, set, list, ...p }) {
 export const Check = ({ on, set, children }) => <label className="chkrow"><input type="checkbox" checked={on} onChange={e => set(e.target.checked)} /> {children}</label>;
 
 // A number inside a table: saved when you leave it or press Enter.
-// `onType` hears every key, and null when you leave.
+// `onType` hears every key, and null when you leave. Nothing above `max` is kept.
 export function Cell({ value, onSave, onType = () => {}, ...p }) {
   const [v, set] = useState(value ?? ''), busy = useRef(false);
   useEffect(() => { if (!busy.current) set(value ?? ''); }, [value]);
   return <input type="number" min="0" value={v} {...p} onFocus={() => { busy.current = true; }} onChange={e => { set(e.target.value); onType(e.target.value); }}
-    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={() => { busy.current = false; if (String(v) !== String(value ?? '')) onSave(v); onType(null); }} />;
+    onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} onBlur={() => { busy.current = false; const n = p.max !== undefined && Number(v) > p.max ? String(p.max) : v; if (n !== v) set(n); if (String(n) !== String(value ?? '')) onSave(n); onType(null); }} />;
 }
 // Asks for a second tap before doing something serious.
 export function Sure({ ask, onSure, children, ...p }) {

@@ -8,7 +8,7 @@ const META = ['opening', 'salSet', 'drvSet'];
 export const canon = v => Array.isArray(v) ? '[' + v.map(x => canon(x === undefined ? null : x)).join(',') + ']'
   : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
   : JSON.stringify(v === undefined ? null : v);
-const uid = () => Date.now().toString(36) + '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+export const uid = () => Date.now().toString(36) + '-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
 
 function flatten(S) {
   const m = new Map(), put = (c, id, d) => m.set(c + '/' + id, d);
@@ -16,22 +16,24 @@ function flatten(S) {
   (S.orders || []).forEach(o => put('orders', o.id, o));
   LISTS.forEach(c => list(c, S[c]));
   MAPS.forEach(c => Object.entries(S[c] || {}).forEach(([k, v]) => put(c, k, v)));
-  const st = S.stock || {};
-  list('stockIns', st.ins); list('stockPays', st.pays);
+  const st = S.stock || {}, fu = S.fuel || {}, all = (...a) => a.flatMap(x => x || []);
+  // Opened bags and petroleum share the cement tables, so the database needs nothing new. Their `k` says which list a row belongs to.
+  list('stockIns', all(st.ins, st.opened, fu.ins, fu.outs)); list('stockPays', all(st.pays, fu.pays));
   Object.entries(st.open || {}).forEach(([k, v]) => put('stockOpen', k, v));
   META.forEach(k => { if (S[k] !== undefined) put('meta', k, S[k]); });
   return m;
 }
 function build(recs) {
-  const S = { opening: 0, orders: [], cash: [], extra: [], cancelled: [], stock: { open: {}, ins: [], pays: [] } };
+  const S = { opening: 0, orders: [], cash: [], extra: [], cancelled: [], stock: { open: {}, ins: [], pays: [], opened: [] }, fuel: { ins: [], outs: [], pays: [] } };
+  const home = { open: S.stock.opened, fuelIn: S.fuel.ins, fuelOut: S.fuel.outs, fuelPay: S.fuel.pays };
   MAPS.forEach(c => S[c] = {});
   [...recs.entries()].filter(([, r]) => !r.deleted).sort((a, b) => a[1].seq - b[1].seq).forEach(([key, r]) => {
     const i = key.indexOf('/'), c = key.slice(0, i), id = key.slice(i + 1), d = JSON.parse(JSON.stringify(r.data));
     if (c === 'orders') S.orders.push(d);
     else if (LISTS.includes(c)) (S[c] || (S[c] = [])).push(d);
     else if (MAPS.includes(c)) S[c][id] = d;
-    else if (c === 'stockIns') S.stock.ins.push(d);
-    else if (c === 'stockPays') S.stock.pays.push(d);
+    else if (c === 'stockIns') (home[d.k] || S.stock.ins).push(d);
+    else if (c === 'stockPays') (home[d.k] || S.stock.pays).push(d);
     else if (c === 'stockOpen') S.stock.open[id] = d;
     else if (c === 'meta') S[id] = d;
   });

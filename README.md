@@ -21,6 +21,10 @@ React 18 + Vite app. Data aur login Supabase par (online), ya Docker mein (apne 
 - **Discount** cash entries mein `type: 'disc'` ki line hai. Is se cash nahi hilta: cash order ki wasool ya khata ka udhar kam hota hai.
 - **Apna loader** (job "Own loader") wale ko trip rate nahi, apni trips ka karaya milta hai.
 - **Material ka alag trip rate** `S.tripRate` mein `naam|material` ke naam se hai. **Naya material** `S.rates` mein `kind` ke sath hai.
+- **Petroleum khata** (Byco): laya hua tel hamare stock mein aata hai, driver ko diya hua stock se katta hai. Apne driver par kuch nahi, apna loader wale ki hafte ki pay se litre × rate katta hai (kitna katna hai, Weekly trips par likhte hain). Byco ko di hui payment Cash book mein nahi jati; sirf "Paid cash now" wala tel kharch banta hai.
+- **Petroleum aur khuli hui bori ki apni table nahi**: yeh `stockIns` / `stockPays` ki rows hain jin par `k` (`fuelIn`, `fuelOut`, `fuelPay`, `open`) likha hai. Shuru ke litre `stockOpen` mein, rate `rates` mein `fuel|Diesel` jaise naam se. Is liye `schema.sql` dobara chalane ki zarurat nahi.
+- **Cement company ki payment** (`nc: 1`) sirf cement khata se katti hai. Purani payments jo Cash book mein thin, wahan hi rehti hain.
+- **Customer took it**: jo customer khud le jaye us par karaya aur driver ka trip nahi ginte.
 
 ## Code par kaam karna
 Node 18 ya naya chahiye (`nvm use`). Pehle `./start.sh` (database), phir:

@@ -1,6 +1,6 @@
 // Every change a person can make. Each one edits S and ends with commit().
-import { MATS, S, T, LAB, addedMat, allOrders, amount, blockMax, capOf, discOf, gross, isDisc, isLoad, isOwnL, khata, matUsed, rs, salDue, byHand, cleanPhone, commit, delivered, hasRec, isMgr, labOf, lastOrder, load, oldOf, monName, nice, ordLocked, retd, salRows, toast, tripLocked, vehOf, vehRec, weekData, working } from './state.js';
-import { billNo, noError, canon } from './sync.js';
+import { BANK, MATS, S, T, LAB, addedMat, fuelHave, fuelOwe, r2, stockData, allOrders, amount, blockMax, capOf, discOf, gross, isDisc, isLoad, isOwnL, khata, matUsed, rs, salDue, byHand, cleanPhone, commit, delivered, hasRec, isMgr, labOf, lastOrder, load, oldOf, monName, nice, ordLocked, retd, salRows, toast, tripLocked, vehOf, vehRec, weekData, working } from './state.js';
+import { billNo, noError, canon, uid } from './sync.js';
 
 const clean = s => String(s || '').trim().replace(/\s+/g, ' ');
 const num = v => Number(v) || 0;
@@ -96,7 +96,10 @@ export function deliver(o, { veh, drv, qty, trips, withId, rideIds }, date) {
   if (isOwnL(drv) && !num(o.kar)) toast(`No karaya is written on this order, so ${drv} gets nothing for it. Add the karaya with Edit order.`);
   commit();
 }
-export function selfPick(o, date) { const n = o.qty - delivered(o); if (n > 0) { o.dels.push({ date, veh: 'Self pickup', drv: 'Customer', q: n }); commit(); } }
+export function selfPick(o, qty, date) {
+  const q = Math.min(o.qty - delivered(o), Math.floor(num(qty))); if (q < 1) { toast('Write how many the customer took.'); return false; }
+  o.dels.push({ date, veh: 'Self pickup', drv: 'Customer', q }); commit(); return true;
+}
 const riders = (o, t) => S.orders.flatMap(x => x.dels.filter(d => d.ride === o.id && d.date === t.date && d.veh === t.veh && d.drv === t.drv).map(d => ({ x, d })));
 export function editTrip(o, i, veh, drv, was) {
   const t = o.dels[i]; if (stale(t, was)) return;
@@ -158,15 +161,22 @@ export function renameCustomer(old, to) {
   commit(); return n;
 }
 export function addCash(f, date) {
-  const name = clean(f.name), amt = num(f.amt); if (!name || !(amt > 0)) return false;
+  const name = f.cat === BANK ? 'BBM bank' : clean(f.name), amt = num(f.amt); if (!name || !(amt > 0)) return false;
   const e = { date, type: f.type, cat: f.cat, name, amt }; if (f.cat === 'Khata' && f.what.trim()) e.what = f.what.trim();
   S.cash.push(e); commit(); return true;
 }
+// Cement sold loose in 5 kg bags: only wasool in the Cash book. The stock was already cut when the bori was opened.
+export function addKhula(f, date) {
+  const q = Math.floor(num(f.q)), r = num(f.r); if (q < 1 || !(r > 0)) return false;
+  S.rates['khula|'] = { Bag: r }; S.cash.push({ date, type: 'in', cat: 'Khula cement', name: `${q} bags (5 kg) × ${rs(r)}`, amt: q * r });
+  commit(); toast(`Khula cement ${rs(q * r)} added to wasool`); return true;
+}
+export function removeKhula(c) { if (ownerOnly()) return; S.cash = S.cash.filter(x => x !== c); commit(); }
 export function payWeek(w) {
   if (S.paidWeeks[w]) return;
-  const W = weekData(w), items = W.rows.filter(r => r.pay > 0).map(r => ({ n: r.n, amt: r.pay }));
-  items.forEach(i => S.cash.push({ date: T, type: 'out', cat: 'Trip pay', name: i.n + ' (week ' + nice(w) + ')', amt: i.amt }));
-  S.paidWeeks[w] = { date: T, amt: W.pay, items }; commit();
+  const W = weekData(w), items = W.rows.filter(r => r.pay > 0).map(r => ({ n: r.n, amt: r.net, ...(r.cut ? { cut: r.cut } : {}) }));
+  items.filter(i => i.amt > 0).forEach(i => S.cash.push({ date: T, type: 'out', cat: 'Trip pay', name: i.n + ' (week ' + nice(w) + ')', amt: i.amt }));
+  S.paidWeeks[w] = { date: T, amt: W.net, items }; commit();
 }
 export function unpayWeek(w) {
   if (ownerOnly()) return; const p = S.paidWeeks[w]; if (!p) return;
@@ -212,7 +222,14 @@ export function removeMaterial(m) {
 }
 export const setOpenStock = (m, v) => { S.stock.open[m] = num(v); commit(); };
 
-/* ---------- cement company ---------- */
+/* ---------- cement and its companies ---------- */
+// A bori opened to sell loose leaves the stock, so its bags are below 0.
+export function openBori(m, qty) {
+  const q = Math.floor(num(qty)), st = stockData().find(x => x.m === m); if (q < 1 || !st) return false;
+  if (q > st.have) { toast(`Only ${Math.max(0, st.have)} ${m} bags in stock. Correct the stock first.`); return false; }
+  S.stock.opened.push({ k: 'open', date: T, mat: m, bags: -q }); commit(); toast(`${q} bori opened. ${st.have - q} ${m} bags left in stock.`); return true;
+}
+export function removeOpened(x) { if (ownerOnly()) return; S.stock.opened = S.stock.opened.filter(y => y !== x); commit(); }
 export function addCement(f) {
   const bags = num(f.bags), rate = num(f.rate), paid = f.paid && rate > 0, date = f.date || T; if (!(bags > 0)) return false;
   S.stock.ins.push({ date, mat: f.mat, bags, rate, note: f.note.trim(), paid });
@@ -225,18 +242,43 @@ export function removeCement(x) {
 }
 export function payCompany(f) {
   const amt = num(f.amt), date = f.date || T, note = f.note.trim(); if (!(amt > 0)) return false;
-  S.stock.pays.push({ date, mat: f.mat, amt, note }); S.cash.push({ date, type: 'out', cat: 'Cement payment', name: f.mat + ' payment' + (note ? ' (' + note + ')' : ''), amt }); commit(); return true;
+  S.stock.pays.push({ date, mat: f.mat, amt, note, nc: 1 }); commit(); return true;   // nc: not in the Cash book. Older payments are in it.
 }
 export function removeCompanyPay(p) {
-  if (ownerOnly()) return; drop(S.cash, c => c.cat === 'Cement payment' && c.date === p.date && c.amt === p.amt && c.name.startsWith(p.mat));
+  if (ownerOnly()) return; if (!p.nc) drop(S.cash, c => c.cat === 'Cement payment' && c.date === p.date && c.amt === p.amt && c.name.startsWith(p.mat));
   S.stock.pays = S.stock.pays.filter(y => y !== p); commit();
 }
+
+/* ---------- petroleum ---------- */
+export function addFuel(f) {
+  const lit = r2(num(f.lit)), rate = num(f.rate), amt = Math.round(num(f.amt)), date = f.date || T, fid = uid(); if (!(lit > 0) || amt < 1) return false;
+  if (rate > 0) S.rates['fuel|' + f.mat] = { Litre: rate };
+  S.fuel.ins.push({ k: 'fuelIn', date, mat: f.mat, lit, rate, amt, note: f.note.trim(), paid: f.paid, ...(f.paid ? { fid } : {}) });
+  if (f.paid) S.cash.push({ date, type: 'out', cat: 'Petroleum', name: `${f.mat} ${lit} litre`, amt, fid });
+  commit(); toast(`${f.mat} ${rs(amt)}${f.paid ? ' added to kharch' : ' added to petroleum khata'}`); return true;
+}
+export function giveFuel(f) {
+  const lit = r2(num(f.lit)), own = isOwnL(f.drv), rate = num(f.rate); if (!f.drv || !(lit > 0)) return false;
+  if (own && !(rate > 0)) { toast(`Write the rate per litre, because this is cut from ${f.drv}'s pay.`); return false; }
+  S.fuel.outs.push({ k: 'fuelOut', date: f.date || T, drv: f.drv, mat: f.mat, lit, veh: f.veh, ...(own ? { rate, amt: Math.round(lit * rate) } : {}) });
+  commit(); toast(`${f.drv}: ${lit} litre ${f.mat}. ${own ? rs(lit * rate) + ' will be cut from his weekly pay. ' : ''}${fuelHave(f.mat)} litre left in stock.`); return true;
+}
+export function payFuel(f) {
+  const amt = Math.round(num(f.amt)); if (amt < 1) return false;
+  S.fuel.pays.push({ k: 'fuelPay', date: f.date || T, mat: 'Petroleum', amt, note: f.note.trim() }); commit(); toast(`${rs(amt)} paid to Byco. Udhar left ${rs(fuelOwe())}.`); return true;
+}
+export function removeFuel(x) {
+  if (ownerOnly()) return; if (x.fid) S.cash = S.cash.filter(c => c.fid !== x.fid);
+  ['ins', 'outs', 'pays'].forEach(k => { S.fuel[k] = S.fuel[k].filter(y => y !== x); }); commit();
+}
+export function setFuelStart(k, v) { if (ownerOnly('Only the owner can change what was there at the start.')) return; S.stock.open['fuel|' + k] = Math.max(0, num(v)); commit(); }
 
 /* ---------- labour. These return { ok, msg } ---------- */
 const NAME_LOCK = 'Only the owner can change a name that already has records.';
 const onBucket = old => LAB.find(l => l.n !== old && l.job === 'Bucket' && working(l));
 function renameLabour(a, b) {
-  S.orders.forEach(o => o.dels.forEach(d => { if (d.drv === a) d.drv = b; })); S.extra.forEach(x => { if (x.drv === a) x.drv = b; });
+  S.orders.forEach(o => o.dels.forEach(d => { if (d.drv === a) d.drv = b; })); S.extra.concat(S.fuel.outs).forEach(x => { if (x.drv === a) x.drv = b; });
+  Object.values(S.paidWeeks).forEach(p => (p.items || []).forEach(i => { if (i.n === a) i.n = b; }));
   S.cash.forEach(c => { if (['Advance', 'Salary', 'Trip pay'].includes(c.cat)) { if (c.name === a) c.name = b; else if (c.name.startsWith(a + ' (')) c.name = b + c.name.slice(a.length); } });
   matRates(a).forEach(k => { S.tripRate[b + k.slice(a.length)] = S.tripRate[k]; delete S.tripRate[k]; });
   [S.tripRate, S.salary].forEach(m => { if (a in m) { m[b] = m[a]; delete m[a]; } });
@@ -272,9 +314,9 @@ export function saveVehicle(old, f, was) {
   if (!n) return no('Write the vehicle name.');
   if (old && stale(v, was)) return { ok: true, msg: '' };
   if (S.vehicles.some(x => x.n !== old && x.n.toLowerCase() === low) || low === 'self pickup' || low.endsWith("'s loader")) return no(`The name ${n} is already used. Choose another name.`);
-  if (isMgr() && old && n !== old && vehRec(old)) return no(NAME_LOCK);
+  if (isMgr() && old && n !== old && (vehRec(old) || S.fuel.outs.some(x => x.veh === old))) return no(NAME_LOCK);
   if (v) {
-    if (n !== old) { allOrders().forEach(o => o.dels.forEach(d => { if (d.veh === old) d.veh = n; })); S.extra.forEach(t => { if (t.veh === old) t.veh = n; }); LAB.forEach(l => { if (l.veh === old) l.veh = n; }); }
+    if (n !== old) { allOrders().forEach(o => o.dels.forEach(d => { if (d.veh === old) d.veh = n; })); S.extra.concat(S.fuel.outs).forEach(t => { if (t.veh === old) t.veh = n; }); LAB.forEach(l => { if (l.veh === old) l.veh = n; }); }
     Object.assign(v, { n, type: f.type, max });
   } else S.vehicles.push({ n, type: f.type, max, off: '' });
   LAB.forEach(l => { if (l.veh === n && l.n !== f.drv) l.veh = ''; }); const d = f.drv && labOf(f.drv); if (d) d.veh = n;
@@ -294,7 +336,13 @@ function fromArtifact(r) {
   r.cash.push(...cash); r.tripRate = r.tripRate || {};
   Object.entries(r.matRate || {}).forEach(([n, a]) => Object.entries(a || {}).forEach(([m, v]) => { r.tripRate[n + '|' + m] = v; }));
   (r.mats || []).forEach(({ n, ...m }) => { r.rates[n] = { ...r.rates[n], ...m }; });
-  ['kdisc', 'matRate', 'mats', 'rateV', '_at'].forEach(k => delete r[k]);
+  const st = r.stock = { open: {}, ins: [], pays: [], ...r.stock }, fu = r.fuel || {}, rows = (a, k) => (a || []).map(({ fuel, ...x }) => ({ ...x, k, mat: fuel || 'Petroleum' }));
+  st.opened = (st.opened || []).map(x => ({ ...x, k: 'open', bags: -num(x.bags) }));
+  r.fuel = { ins: rows(fu.ins, 'fuelIn'), outs: rows(fu.outs, 'fuelOut'), pays: rows(fu.pays, 'fuelPay') };
+  st.open['fuel|owe'] = num(fu.open); Object.entries(fu.openL || {}).forEach(([f, v]) => { st.open['fuel|' + f] = num(v); });
+  Object.entries(fu.rate || {}).forEach(([f, v]) => { r.rates['fuel|' + f] = { Litre: num(v) }; }); if (r.khulaRate) r.rates['khula|'] = { Bag: num(r.khulaRate) };
+  r.cutPlan = { ...r.cutPlan, ...fu.plan };
+  ['kdisc', 'matRate', 'mats', 'rateV', '_at', 'khulaRate'].forEach(k => delete r[k]);
 }
 export function clearAll() { if (!ownerOnly()) load(null); }
 export async function importFile(file) {
